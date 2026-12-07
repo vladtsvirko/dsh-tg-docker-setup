@@ -56,6 +56,9 @@ jobs:
       - name: Entrypoint plugin-policy tests
         run: node --test entrypoint.test.mjs
 
+      - name: Upstream watch tests
+        run: node --test upstream-watch.test.mjs
+
       - name: Shell syntax
         run: bash -n setup.sh entrypoint.sh healthcheck.sh scripts/repair.sh scripts/design-tls.sh scripts/devtools.sh
 
@@ -65,6 +68,7 @@ jobs:
           # runs it by path, and a mode bit lost in a release breaks --doctor.
           test -x scripts/repair.sh
           test -x scripts/credentials.mjs
+          test -x scripts/upstream-watch.mjs
           # The HTTPS front runs it by path, and the compose mounts both files.
           test -x scripts/design-tls.sh
           test -x scripts/devtools.sh
