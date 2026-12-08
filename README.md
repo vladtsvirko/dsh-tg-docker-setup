@@ -230,14 +230,24 @@ session and workspace. The agent loads one when the task matches its
 description; you can also list them with `/skills` and load one with
 `/skill <name>`.
 
-The checkout's `skills/` directory is copied into `data/home/skills/` at boot.
-Those copies are **managed by the setup**: a release refreshes them, so change
-the repository copy, not the installed one. A skill you add yourself under a
-different name is never touched. The setup currently ships:
+Two checkout directories are copied into `data/home/skills/` at boot, and both
+are **managed by the setup**: a release refreshes them, so change the repository
+copy, not the installed one. A skill you add yourself under a different name is
+never touched.
+
+| Source | What it is |
+|---|---|
+| `skills/` | Curated skills maintained here. |
+| `vendor/android-skills/` | Google's official Android skills, pinned to an upstream commit (Apache-2.0; see its `UPSTREAM.md`). They add task procedures for edge-to-edge, adaptive layouts, Compose migration, Wear, TV, XR, navigation, performance, security and Play policy. |
+
+The two sets are designed to work together: use the design skills for planning,
+review and vendor-guideline audits, and the official Android skills for the
+implementation workflow they cover. `/skills` lists them all by name.
 
 | Skill | Use it for |
 |---|---|
 | `apple-hig` | Apple Human Interface Guidelines — designing, reviewing, or implementing iOS, iPadOS, macOS, tvOS, visionOS, watchOS, or Apple-flavored web UI. |
+| `android-material` | Android design guidance and Material 3 (M3 Expressive) — phones, tablets, foldables, Wear OS, TV, XR, Auto, ChromeOS, and Google Play quality checks. |
 
 ## Knobs that matter
 

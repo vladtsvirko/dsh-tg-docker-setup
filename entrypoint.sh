@@ -696,12 +696,14 @@ BLOCK
 }
 
 # Skills shipped in this checkout land in the user skill root, where the harness
-# discovers them for every workspace and session. The copy is managed by the
-# setup: a release refreshes it, so change the repository copy, not the
-# installed one. Only skills with a SKILL.md are copied; anything else under
-# $DSH_HOME/skills stays untouched.
-install_skills() {
-  local src="$SETUP_DIR/skills" dst="$DSH_HOME/skills" dir name
+# discovers them for every workspace and session. Two roots are installed:
+#   skills/                 curated skills maintained here
+#   vendor/android-skills/  Google's official Android skills (Apache-2.0)
+# The copies are managed by the setup: a release refreshes them, so change the
+# repository copy, not the installed one. Only directories with a SKILL.md are
+# copied; anything else under $DSH_HOME/skills stays untouched.
+install_skill_root() {
+  local src="$1" label="$2" dst="$DSH_HOME/skills" dir name
   [ -d "$src" ] || return 0
   for dir in "$src"/*/; do
     [ -f "$dir/SKILL.md" ] || continue
@@ -712,11 +714,16 @@ install_skills() {
     mkdir -p "$dst"
     rm -rf "$dst/$name"
     if cp -R "$dir" "$dst/$name"; then
-      log "skill installed: $name"
+      log "$label installed: $name"
     else
       warn "could not install the '$name' skill from $src"
     fi
   done
+}
+
+install_skills() {
+  install_skill_root "$SETUP_DIR/skills" "skill"
+  install_skill_root "$SETUP_DIR/vendor/android-skills" "android skill"
 }
 
 prepare() {

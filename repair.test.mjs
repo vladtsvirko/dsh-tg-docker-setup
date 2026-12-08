@@ -530,6 +530,12 @@ test('the entrypoint installs the shipped skills into the user skill root', asyn
     assert.equal(installed, shipped)
     assert.match(installed, /^---\nname: apple-hig\n/)
     assert.match(out, /skill installed: apple-hig/)
+
+    const vendored = await readFile(join(here, 'vendor', 'android-skills', 'edge-to-edge', 'SKILL.md'), 'utf8')
+    const installedVendored = await readFile(join(home, 'skills', 'edge-to-edge', 'SKILL.md'), 'utf8')
+    assert.equal(installedVendored, vendored)
+    assert.match(installedVendored, /^---\nname: edge-to-edge\n/)
+    assert.match(out, /android skill installed: edge-to-edge/)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
