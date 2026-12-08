@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.2-rc.5-0.0.1
+
+### Changed
+
+- **The connector floor moves to 0.25.1.** That release uses DSH 0.2.2's
+  durable model selection (`agent.model`), so a model switch from Telegram or
+  the Web UI writes one recorded route instead of two; a choice made while a
+  session is idle is applied when the agent starts. `plugins.json` now pins
+  `spec`/`fallback`/`minimum` 0.25.1, so a boot reinstalls older connectors.
+- The Penpot pin stays 0.4.6. npm latest 0.10.4 passes the same checks; the DSH
+  bump does not require moving it.
+
 ## 0.2.2-rc.5-0.0.0
 
 ### Changed

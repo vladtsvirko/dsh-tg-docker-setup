@@ -1,6 +1,6 @@
 # Telegram connector — DSH 0.2.2-rc.5 compatibility
 
-Prepared by the nightly upstream watch for setup **0.2.2-rc.5-0.0.0**. Baseline: setup 0.2.1-rc.5-0.18.1 (DSH 0.2.1-rc.5); target DSH 0.2.2-rc.5. Telegram connector checked: **0.19.2** (catalog) and **0.24.1** (npm latest).
+Prepared by the nightly upstream watch for setup **0.2.2-rc.5-0.0.1**. Baseline: setup 0.2.1-rc.5-0.18.1 (DSH 0.2.1-rc.5); target DSH 0.2.2-rc.5. Telegram connector checked: **0.25.1** (catalog and npm latest).
 
 **Verdict: needs review.** No hard break was found, but the changes below have to be exercised on the new runtime before release.
 
@@ -8,20 +8,13 @@ Prepared by the nightly upstream watch for setup **0.2.2-rc.5-0.0.0**. Baseline:
 
 | Version | Check | Result | Evidence |
 | --- | --- | --- | --- |
-| 0.19.2 | peer `@deepseek-ai/cordis` | pass | `^4.0.1` vs `4.1.0` — target declares ~4.1.0 |
-| 0.19.2 | peer `@deepseek-ai/dsh-llm` | pass | `>=0.1.0-rc.6 <0.3.0-0` vs `0.2.2-rc.5` |
-| 0.19.2 | peer `@deepseek-ai/dsh-agent` | pass | `>=0.1.0-rc.6 <0.3.0-0` vs `0.2.2-rc.5` |
-| 0.19.2 | peer `@deepseek-ai/dsh-session` | pass | `>=0.1.0-rc.6 <0.3.0-0` vs `0.2.2-rc.5` |
-| 0.19.2 | client bundle | pass | `./lib/client.js`, `plugins.row.config` glue present |
-| 0.19.2 | bundle patch | pass | present |
-| 0.19.2 | imported runtime | review | 3 of 3 imported packages changed |
-| 0.24.1 | peer `@deepseek-ai/cordis` | pass | `^4.0.1` vs `4.1.0` — target declares ~4.1.0 |
-| 0.24.1 | peer `@deepseek-ai/dsh-llm` | pass | `>=0.1.0-rc.6 <0.3.0-0` vs `0.2.2-rc.5` |
-| 0.24.1 | peer `@deepseek-ai/dsh-agent` | pass | `>=0.1.0-rc.6 <0.3.0-0` vs `0.2.2-rc.5` |
-| 0.24.1 | peer `@deepseek-ai/dsh-session` | pass | `>=0.1.0-rc.6 <0.3.0-0` vs `0.2.2-rc.5` |
-| 0.24.1 | client bundle | pass | `./lib/client.js`, `plugins.row.config` glue present |
-| 0.24.1 | bundle patch | pass | present |
-| 0.24.1 | imported runtime | review | 3 of 3 imported packages changed |
+| 0.25.1 | peer `@deepseek-ai/cordis` | pass | `^4.0.1` vs `4.1.0` — target declares ~4.1.0 |
+| 0.25.1 | peer `@deepseek-ai/dsh-llm` | pass | `>=0.1.0-rc.6 <0.3.0-0` vs `0.2.2-rc.5` |
+| 0.25.1 | peer `@deepseek-ai/dsh-agent` | pass | `>=0.1.0-rc.6 <0.3.0-0` vs `0.2.2-rc.5` |
+| 0.25.1 | peer `@deepseek-ai/dsh-session` | pass | `>=0.1.0-rc.6 <0.3.0-0` vs `0.2.2-rc.5` |
+| 0.25.1 | client bundle | pass | `./lib/client.js`, `plugins.row.config` glue present |
+| 0.25.1 | bundle patch | pass | present |
+| 0.25.1 | imported runtime | review | 3 of 3 imported packages changed |
 
 ## DSH changes this integration loads
 
@@ -39,14 +32,11 @@ None found by these checks.
 
 ## Needs review / UAT
 
-- **Model routing has two sources of truth now.** DSH 0.2.2 records a
-  `model/selection` session event and gives recorded choices precedence over
-  the `agentOptions` the connector passes when it re-creates an agent. The
-  connector keeps its own per-topic `bound.model`; after a model switch in the
-  Web UI, `/model` can report one route while the next turn uses the recorded
-  one. Check bot → Web UI and Web UI → bot. The clean fix is a connector patch
-  that uses `agent.model.select()` / `agent.model.current()` instead of
-  `agentOptions`.
+- **Model routing is fixed in connector 0.25.1.** `/model` records through
+  `agent.model.select()` on a live agent; a choice made while the session is
+  idle is applied when the agent starts; and a Web UI selection is adopted into
+  the binding. UAT: switch the model from the bot and from the Web UI, then
+  confirm both surfaces show the same route and the next turn uses it.
 - `@deepseek-ai/dsh-agent` changed (4 runtime files, public types changed).
   `CreateAgentOptions` dropped the unused `parentAgent`; `session/created` is
   now emitted before `setup`, and `agent/created` after it. Confirm a new
@@ -112,14 +102,11 @@ These are shared by both integrations: `setup.sh` installs the runtime and write
 
 ## Decisions
 
-- **Model switching needs a connector patch.** DSH 0.2.2 makes the recorded
-  `model/selection` authoritative over `agentOptions`, while the connector's
-  `/model` writes only its own binding. Ship this setup if bot-side model
-  switching is the only path in use, or wait for a connector release that
-  adopts the agent model API.
-- **Plugin catalog lag.** The catalog pins connector `0.19.2` (npm latest
-  `0.24.1`) and Penpot `0.4.6` (latest `0.10.4`). Both were checked and pass;
-  the DSH bump does not require moving `spec`/`minimum`.
+- **Connector 0.25.1 resolves the model-routing gap.** The setup now pins it as
+  the fresh-install floor; keep the two-surface switch check in UAT.
+- **Plugin catalog.** The catalog now pins connector `0.25.1` (npm latest
+  `0.25.1`); Penpot stays `0.4.6` while npm latest is `0.10.4`. Both pass; the
+  Penpot move remains optional and separate.
 
 ## Before this can ship
 
