@@ -4,7 +4,7 @@ Three artifacts, two release tracks:
 
 | Artifact | Repository | Version | Released with |
 |---|---|---|---|
-| setup | `dsh-tg-docker-setup` | `0.2.1-rc.5-0.18.1` | DSH, as one tag |
+| setup | `dsh-tg-docker-setup` | `0.2.2-rc.5-0.0.0` | DSH, as one tag |
 | connector | `dsh-telegram-connector` | `0.19.2` | its own tag |
 | Penpot plugin | `dsh-penpot-plugin` | `0.4.6` | its own tag |
 
@@ -16,10 +16,10 @@ and do not have to.
 
 ```
 <dsh-version>-<major>.<minor>.<patch>          tag: v<same>
-v0.2.1-rc.5-0.18.1
+v0.2.2-rc.5-0.0.0
 ```
 
-- **DSH part** (`0.2.1-rc.5`) is the exact DSH release the setup was built and
+- **DSH part** (`0.2.2-rc.5`) is the exact DSH release the setup was built and
   tested against. Prerelease suffixes are part of the version.
 - **Product part** (`0.16.0`) is ours.
   - It resets to `0.0.0` when the setup aligns to a new DSH line.

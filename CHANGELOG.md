@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.2-rc.5-0.0.0
+
+### Changed
+
+- **Aligned to DSH `0.2.2-rc.5`.** The setup installs this release and resets
+  the product part to `0.0.0`. The line brings a durable model-selection
+  projection (`model/selection`), `BundleInfo.update` in the plugin manager,
+  cordis `~4.1.0`, and a rewritten tool execution pipeline.
+- **Compatibility:** the setup checks pass; both integrations keep their peer
+  ranges, client bundles and bundle patches. The Telegram connector needs UAT
+  around the new model-selection projection (its `/model` state is now a second
+  source of truth); the Penpot plugin needs a tool-call click-through. See
+  [Telegram connector](TG-CONNECTOR-INCOMPATIBILITIES.md) and
+  [Penpot plugin](PENPOT-PLUGIN-INCOMPATIBILITIES.md).
+- **Search default:** on DeepSeek provider routes, 0.2.2 uses Messages search
+  (`web/deepseek-search-llm-request`); other routes keep
+  `deepseek-search-api`. The setup writes no `searchProvider`, so a
+  gateway-routed DeepSeek deployment should verify search still works.
+
 ## 0.2.1-rc.5-0.18.1
 
 ### Fixed

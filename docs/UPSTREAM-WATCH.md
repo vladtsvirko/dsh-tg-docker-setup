@@ -17,8 +17,8 @@ tags, merges, installs or runs `setup.sh`.
 | Commit | local branch `nightly/dsh-<target>`; not pushed |
 | No-op | pinned == newest stable/RC → one line, no files |
 
-`VERSION` is `<dsh>-<product>`: for `0.2.1-rc.5-0.18.1` the DSH part is
-`0.2.1-rc.5`. `setup.sh` installs exactly that version; there is no separate
+`VERSION` is `<dsh>-<product>`: for `0.2.2-rc.5-0.0.0` the DSH part is
+`0.2.2-rc.5`. `setup.sh` installs exactly that version; there is no separate
 pin. Only stable and `-rc.` releases are targets — alphas are context, never a
 reason to move.
 

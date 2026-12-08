@@ -112,7 +112,7 @@ curl -fsSL …/setup.sh | bash -s -- --yes --config answers.env
 ```
 
 The release the one-liner fetches is the newest tag; pin it with `--ref
-v0.2.1-rc.5-0.18.1`. `--dir` moves the deployment directory (default `/srv/dsh`).
+v0.2.2-rc.5-0.0.0`. `--dir` moves the deployment directory (default `/srv/dsh`).
 If Node is already installed and you would rather manage it yourself, pass
 `--no-deps`: the installer then fails with the exact command to run instead of
 touching apt.
@@ -261,7 +261,7 @@ different name is never touched. The setup currently ships:
 Three artifacts, two release tracks:
 
 ```
-setup          0.2.1-rc.5-0.18.1      tag v0.2.1-rc.5-0.18.1
+setup          0.2.2-rc.5-0.0.0      tag v0.2.2-rc.5-0.0.0
 connector      0.19.2                 tag v0.19.2
 penpot plugin  0.4.6                  tag v0.4.6
 ```
@@ -559,7 +559,7 @@ exemption in `<profile>/compatibility.json`:
 ```
 
 The connector declares `>=0.1.0-rc.6 <0.3.0-0` for the DSH packages, so the
-tested `0.2.1-rc.5` needs no exemption. `ensure_compat` checks this on every boot
+tested `0.2.2-rc.5` needs no exemption. `ensure_compat` checks this on every boot
 and grants one only when the runtime is genuinely outside the declared ranges —
 that is the unsafe, out-of-matrix case, and it logs a warning. A plugin upgrade
 does not inherit the old exact-version key, which is why the boot check exists.
