@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.2-rc.5-0.1.0
+
+### Added
+
+- **Google's official Android skills ship with the setup.** `vendor/android-skills/`
+  is a pinned, flattened copy of `android/skills` at commit
+  `34c494c3338b336e14c8b7af7f64da7c119a7884` (Apache-2.0, 42 skills, provenance
+  in `UPSTREAM.md`). The entrypoint now copies both `skills/` and
+  `vendor/android-skills/` into `data/home/skills/` at boot; the copies are
+  setup-managed, and skills you add yourself are untouched. The curated
+  `android-material` skill covers Material 3 and adaptive Android design.
+
+### Changed
+
+- The entrypoint's skill installer takes multiple roots. `skills.test.mjs`
+  checks frontmatter, duplicate names, the Apache license copies and
+  provenance; the repair test covers a vendored install.
+
 ## 0.2.2-rc.5-0.0.1
 
 ### Changed
