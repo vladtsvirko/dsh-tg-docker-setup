@@ -151,8 +151,21 @@ are still downloaded by Gradle into the project's own cache, as usual.
 
 The runtime gets `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_NDK_HOME`,
 `ANDROID_NDK_ROOT` and `JAVA_HOME` from `.env`; interactive shells get the same
-values from `/etc/profile.d/dsh-devtools.sh`. Restart the service after a
-post-install change:
+values from `/etc/profile.d/dsh-devtools.sh`.
+
+The profile **prepends** the Android directories to `$PATH`; it must never
+replace the system PATH. A setup release before 0.1.1 wrote a literal `\$PATH`
+into that file, so a new login shell lost `/usr/bin` and commands such as
+`sudo` disappeared. Repair an affected host with:
+
+```sh
+/usr/bin/sudo /usr/bin/sed -i 's/\\\$PATH/$PATH/g' /etc/profile.d/dsh-devtools.sh
+```
+
+then open a new terminal, or set a normal PATH and `exec bash -l`. The
+generator is fixed in 0.1.1, and `setup.sh devtools install` rewrites the file.
+
+Restart the service after a post-install change:
 
 ```sh
 sudo systemctl restart dsh.service

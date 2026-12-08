@@ -416,7 +416,7 @@ export ANDROID_SDK_ROOT="$sdk"
 export JAVA_HOME="$(java_home)"
 EOF
   [ -n "$ndk" ] && printf 'export ANDROID_NDK_HOME="%s"\nexport ANDROID_NDK_ROOT="%s"\n' "$ndk" "$ndk" >>/etc/profile.d/dsh-devtools.sh
-  printf 'case ":\$PATH:" in *":%s/platform-tools:"*) ;; *) export PATH="%s/platform-tools:%s/cmdline-tools/latest/bin:\$PATH" ;; esac\n' \
+  printf 'case ":$PATH:" in *":%s/platform-tools:"*) ;; *) export PATH="%s/platform-tools:%s/cmdline-tools/latest/bin:$PATH" ;; esac\n' \
     "$sdk" "$sdk" "$sdk" >>/etc/profile.d/dsh-devtools.sh
   chmod 0644 /etc/profile.d/dsh-devtools.sh
   log "Android SDK ready: $sdk (JDK $JAVA_HOME)"

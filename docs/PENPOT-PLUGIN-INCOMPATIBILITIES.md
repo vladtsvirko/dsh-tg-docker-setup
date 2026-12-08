@@ -1,6 +1,6 @@
 # Penpot plugin — DSH 0.2.2-rc.5 compatibility
 
-Prepared by the nightly upstream watch for setup **0.2.2-rc.5-0.1.0**. Baseline: setup 0.2.1-rc.5-0.18.1 (DSH 0.2.1-rc.5); target DSH 0.2.2-rc.5. Penpot plugin checked: **0.4.6** (catalog) and **0.10.4** (npm latest).
+Prepared by the nightly upstream watch for setup **0.2.2-rc.5-0.1.1**. Baseline: setup 0.2.1-rc.5-0.18.1 (DSH 0.2.1-rc.5); target DSH 0.2.2-rc.5. Penpot plugin checked: **0.4.6** (catalog) and **0.10.4** (npm latest).
 
 **Verdict: needs review.** No hard break was found, but the changes below have to be exercised on the new runtime before release.
 

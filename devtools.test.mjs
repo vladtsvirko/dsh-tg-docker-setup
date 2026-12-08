@@ -11,7 +11,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -95,4 +95,23 @@ test('setup.sh exposes --devtools and the devtools command', async () => {
   assert.match(setup, /run_as_service \/usr\/local\/bin\/xtool auth login/)
   assert.match(setup, /run_as_service env TMPDIR="\$sdk_tmp" "\$\{sdk_args\[@\]\}"/)
   assert.doesNotMatch(setup, /run_as_service xtool setup/)
+})
+
+test('the generated devtools profile keeps the system PATH', async () => {
+  const text = await readFile(script, 'utf8')
+  const line = text.split('\n').find((entry) => entry.includes("printf 'case \":"))
+  assert.ok(line, 'profile printf line not found')
+  const format = /printf '([^']*)'/.exec(line)?.[1]
+  assert.ok(format, 'profile format not found')
+
+  const generated = await exec('bash', ['-c', 'printf "$1" "$2" "$2" "$2"', '_', format, '/opt/test-sdk'])
+  const dir = await mkdtemp(join(tmpdir(), 'devtools-profile-'))
+  const file = join(dir, 'profile.sh')
+  await writeFile(file, generated.stdout)
+  const base = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
+  const once = await exec('bash', ['-c', '. "$1"; printf %s "$PATH"', '_', file], { env: { PATH: base } })
+  assert.equal(once.stdout, `/opt/test-sdk/platform-tools:/opt/test-sdk/cmdline-tools/latest/bin:${base}`)
+  const twice = await exec('bash', ['-c', '. "$1"; . "$1"; printf %s "$PATH"', '_', file], { env: { PATH: base } })
+  assert.equal(twice.stdout, once.stdout, 'sourcing twice must not duplicate the Android paths')
+  await rm(dir, { recursive: true, force: true })
 })

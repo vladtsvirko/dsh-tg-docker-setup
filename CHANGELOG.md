@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.2-rc.5-0.1.1
+
+### Fixed
+
+- **The Android devtools profile no longer breaks the login PATH.** The
+  generated `/etc/profile.d/dsh-devtools.sh` wrote `\$PATH` literally, so a
+  new login shell replaced PATH with the two Android directories and lost
+  `/usr/bin`; `sudo` and other commands disappeared. The generator now writes
+  `$PATH` and the new `devtools.test.mjs` case sources the generated file to
+  prove the system PATH survives. Existing hosts can repair the file with the
+  command in `docs/DEVTOOLS.md`, or rewrite it with `setup.sh devtools install`
+  after updating.
+
 ## 0.2.2-rc.5-0.1.0
 
 ### Added
