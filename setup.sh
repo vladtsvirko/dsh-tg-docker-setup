@@ -1382,25 +1382,60 @@ run_as_service() {
 }
 
 
+# Setup-owned state under the service home. Toolchain caches, rootless Podman
+# storage and AVD disks are deliberately absent: they are large, often live,
+# and belong to the session or the host, not to a setup rollback.
+NATIVE_STATE_PATHS=(
+  profiles sessions storages attachments skills dsh-setup plugins
+  telegram-connector vm logs
+  .dsh .config .credentials.yaml .gitconfig .profile .ssh .anonymous-user-id
+  .local/share/pnpm .local/state/pnpm
+)
+
+
 native_snapshot() {
-  local stamp=$1 file
+  local stamp=$1 file rc=0 path paths=()
   [ -d "$NATIVE_DATA/home" ] || return 1
+  for path in "${NATIVE_STATE_PATHS[@]}"; do
+    [ -e "$NATIVE_DATA/home/$path" ] && paths+=("home/$path")
+  done
+  [ -d "$NATIVE_DATA/supervisor" ] && paths+=(supervisor)
+  if [ "${#paths[@]}" -eq 0 ]; then
+    warn "snapshot: no setup state found under $NATIVE_DATA/home"
+    return 1
+  fi
   mkdir -p "$BACKUP_DIR"
   file="$BACKUP_DIR/self-$stamp.tgz"
-  local paths=(home)
-  [ -d "$NATIVE_DATA/supervisor" ] && paths+=(supervisor)
-  tar czf "$file" -C "$NATIVE_DATA" "${paths[@]}"
+  rm -f "$file.partial"
+  # GNU tar exits 1 for benign warnings (a file changed while read); 2 is fatal.
+  tar czf "$file.partial" -C "$NATIVE_DATA" "${paths[@]}" || rc=$?
+  if [ "$rc" -gt 1 ] || [ ! -s "$file.partial" ] || ! tar tzf "$file.partial" >/dev/null 2>&1; then
+    rm -f "$file.partial"
+    warn "snapshot failed (tar exit $rc); the deployment was not touched"
+    return 1
+  fi
+  [ "$rc" -eq 1 ] && warn "snapshot: a file changed while being read; the archive is usable"
+  mv "$file.partial" "$file"
   ls -1t "$BACKUP_DIR"/self-*.tgz 2>/dev/null | tail -n +2 | while IFS= read -r old; do rm -f "$old"; done
   printf '%s\n' "$file"
 }
 
 
 native_restore() {
-  local file=$1
+  local file=$1 path
   [ -f "$file" ] || return 1
-  rm -rf "$NATIVE_DATA/home" "$NATIVE_DATA/supervisor"
-  tar xzf "$file" -C "$NATIVE_DATA"
-  chown -R "$SERVICE_USER:$SERVICE_USER" "$NATIVE_DATA/home" 2>/dev/null || true
+  if ! tar tzf "$file" >/dev/null 2>&1; then
+    warn "snapshot $file is unreadable"
+    return 1
+  fi
+  for path in "${NATIVE_STATE_PATHS[@]}"; do
+    rm -rf "$NATIVE_DATA/home/$path"
+  done
+  rm -rf "$NATIVE_DATA/supervisor"
+  tar xzf "$file" -C "$NATIVE_DATA" || return 1
+  for path in "${NATIVE_STATE_PATHS[@]}"; do
+    [ -e "$NATIVE_DATA/home/$path" ] && chown -R "$SERVICE_USER:$SERVICE_USER" "$NATIVE_DATA/home/$path" 2>/dev/null || true
+  done
   [ -d "$NATIVE_DATA/supervisor" ] && chown -R "$SERVICE_USER:$SERVICE_USER" "$NATIVE_DATA/supervisor" 2>/dev/null || true
 }
 

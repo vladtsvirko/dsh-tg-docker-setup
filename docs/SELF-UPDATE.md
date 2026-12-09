@@ -39,11 +39,11 @@ crossing, so an unattended update cannot cross on its own.
 ## Tag convention
 
 Tags match `<dsh>-<major>.<minor>.<patch>`, for example
-`v0.2.2-rc.5-0.1.1`, and the target must be a descendant of the current one:
+`v0.2.2-rc.5-0.1.2`, and the target must be a descendant of the current one:
 
 ```sh
-git tag v0.2.2-rc.5-0.1.1
-git push origin v0.2.2-rc.5-0.1.1
+git tag v0.2.2-rc.5-0.1.2
+git push origin v0.2.2-rc.5-0.1.2
 ```
 
 - Product `0.x` is the compatible line; `1.0.0` marks a break.
@@ -71,8 +71,11 @@ skipped because it is not a descendant of the current one.
 1. Refuses a dirty tree, fetches tags, resolves **current tag** and the latest
    **compatible target** (`current_tag`, `newer_tags`, `target_tag`).
 2. Shows the commits between them; asks for confirmation.
-3. Snapshots `data/home` + `data/supervisor` to `backups/self-<stamp>.tgz`
-   (`data/workspace` is never included) and keeps one snapshot.
+3. Snapshots the setup-owned state under `data/home` (profiles, sessions,
+   attachments, skills, storages, `dsh-setup`, plugins, connector state, the
+   small config files and the pnpm store) plus `data/supervisor` to
+   `backups/self-<stamp>.tgz`, and keeps one snapshot. `data/workspace`,
+   toolchain caches, rootless Podman storage and AVD disks are never captured.
 4. Checks out the target tag (detached HEAD). The old runtime keeps running.
 5. Writes `DSH_SETUP_VERSION` into `.env` and installs
    `@deepseek-ai/dsh@<DSH part>` globally when the installed version differs.
@@ -91,9 +94,11 @@ The previous release is a tag plus the data snapshot.
 
 ## Limits
 
-- One `backups/self-*.tgz` snapshot (home + supervisor), not a history. Data
-  migrations are not undone by a tag rollback; restore the snapshot if the old
-  runtime cannot read the new state.
+- One `backups/self-*.tgz` snapshot (setup-owned home state + supervisor), not
+  a history. Host/session data — toolchain caches, rootless Podman storage,
+  AVDs and `data/workspace` — is not captured or rolled back; back it up
+  separately if it matters. Data migrations are not undone by a tag rollback;
+  restore the snapshot if the old runtime cannot read the new state.
 - `data/workspace` is never snapshotted or restored. Changes a failed deployment
   made there are not undone, and files written there after the snapshot survive a
   rollback.

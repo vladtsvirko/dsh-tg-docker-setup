@@ -401,3 +401,51 @@ test('the apply prompt defaults to yes', async () => {
   assert.match(source, /Apply update\? \[Y\/n\]/)
   assert.doesNotMatch(source, /Apply update\? \[y\/N\]/)
 })
+
+needsExec('update snapshots carry setup state and leave host/session data alone', async () => {
+  const dir = await deployment()
+  try {
+    const data = join(dir, 'data')
+    const backups = join(dir, 'backups')
+    for (const path of ['home/profiles', 'home/sessions', 'supervisor', 'home/.local/share/pnpm/store', 'home/.local/share/containers', 'home/.android/avd', 'home/.cache']) {
+      await mkdir(join(data, path), { recursive: true })
+    }
+    await writeFile(join(data, 'home/profiles/cordis.yml'), 'old\n')
+    await writeFile(join(data, 'home/sessions/a.log'), 'session\n')
+    await writeFile(join(data, 'home/.local/share/pnpm/store/hash'), 'pnpm\n')
+    await writeFile(join(data, 'home/.local/share/containers/image'), 'container\n')
+    await writeFile(join(data, 'home/.android/avd/disk'), 'avd\n')
+    await writeFile(join(data, 'home/.cache/blob'), 'cache\n')
+    await writeFile(join(data, 'supervisor/state'), 'sup\n')
+
+    const env = `NATIVE_DATA="${data}"\nBACKUP_DIR="${backups}"\nSERVICE_USER="$(id -un)"\n`
+    const archive = (await source(dir, `${env}native_snapshot test`)).trim().split('\n').at(-1)
+    assert.ok(archive.endsWith('self-test.tgz'), archive)
+
+    const listing = (await exec('tar', ['-tzf', archive])).stdout
+    assert.match(listing, /home\/profiles\/cordis\.yml/)
+    assert.match(listing, /home\/sessions\/a\.log/)
+    assert.match(listing, /home\/\.local\/share\/pnpm\/store\/hash/)
+    assert.match(listing, /supervisor\/state/)
+    assert.doesNotMatch(listing, /containers|android|\.cache/, 'host/session data must not be archived')
+
+    await writeFile(join(data, 'home/profiles/cordis.yml'), 'new\n')
+    await writeFile(join(data, 'home/profiles/extra.yml'), 'extra\n')
+    await writeFile(join(data, 'home/sessions/a.log'), 'changed\n')
+    await writeFile(join(data, 'home/.local/share/containers/image'), 'container-2\n')
+    await writeFile(join(data, 'home/.android/avd/disk'), 'avd-2\n')
+    await writeFile(join(data, 'home/.cache/blob'), 'cache-2\n')
+    await writeFile(join(data, 'supervisor/state'), 'sup-2\n')
+
+    await source(dir, `${env}native_restore "${archive}"`)
+    assert.equal(await readFile(join(data, 'home/profiles/cordis.yml'), 'utf8'), 'old\n')
+    assert.equal(await readFile(join(data, 'home/profiles/extra.yml'), 'utf8').catch(() => 'missing'), 'missing')
+    assert.equal(await readFile(join(data, 'home/sessions/a.log'), 'utf8'), 'session\n')
+    assert.equal(await readFile(join(data, 'supervisor/state'), 'utf8'), 'sup\n')
+    assert.equal(await readFile(join(data, 'home/.local/share/containers/image'), 'utf8'), 'container-2\n')
+    assert.equal(await readFile(join(data, 'home/.android/avd/disk'), 'utf8'), 'avd-2\n')
+    assert.equal(await readFile(join(data, 'home/.cache/blob'), 'utf8'), 'cache-2\n')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

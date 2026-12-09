@@ -15,9 +15,13 @@ rules in [`VERSIONS.md`](VERSIONS.md).
 |---|---|
 | the checkout (`git` tag) | `git checkout --detach <target>`; the previous tag stays reachable |
 | the installed DSH | `npm install -g @deepseek-ai/dsh@<DSH part>` when the DSH part changes |
-| `data/home`, `data/supervisor` | snapshotted to `backups/self-<stamp>.tgz` |
+| `data/home` (setup-owned state), `data/supervisor` | snapshotted to `backups/self-<stamp>.tgz` |
 | `.env` | `DSH_SETUP_VERSION` is rewritten so the entrypoint knows which setup it is running |
 | `data/workspace` | untouched |
+
+Only setup-owned state is in that snapshot. Toolchain caches, rootless Podman
+storage, AVD disks and `data/workspace` are left untouched by snapshot and
+rollback.
 
 The setup is one release with DSH; the connector and Penpot plugin are versioned
 independently and need no matching setup tag. The DSH part is the prefix of
@@ -27,7 +31,7 @@ exact npm plugin specs, their GitHub fallbacks and the minimum floor a boot enfo
 ## Which upgrades are allowed
 
 ```
-<dsh-version>-<major>.<minor>.<patch>      v0.2.2-rc.5-0.1.1
+<dsh-version>-<major>.<minor>.<patch>      v0.2.2-rc.5-0.1.2
 ```
 
 - **Compatible** (the default): same DSH part, same product major. Any newer
@@ -62,7 +66,7 @@ cancels a running updater job).
 ```sh
 sudo ./setup.sh update --check    # what a compatible upgrade would do; changes nothing
 sudo ./setup.sh update          # do it, with the first prompt asking to confirm
-sudo ./setup.sh update --to v0.2.2-rc.5-0.1.1   # an exact target (what the updater uses)
+sudo ./setup.sh update --to v0.2.2-rc.5-0.1.2   # an exact target (what the updater uses)
 ```
 
 Use this for a broken bot, a first install of the updater, or a deliberate
@@ -154,9 +158,7 @@ Use the tag you came from and the snapshot the failed update made:
 cd /srv/dsh
 sudo systemctl stop dsh.service
 sudo git checkout --detach v<previous>
-sudo rm -rf data/home data/supervisor
-sudo tar xzf backups/self-<stamp>.tgz -C data
-sudo chown -R dsh:dsh data/home data/supervisor
+sudo bash -c '. ./setup.sh; native_restore backups/self-<stamp>.tgz'
 # set DSH_SETUP_VERSION=<previous version> in /srv/dsh/.env
 # if the upgrade crossed a DSH line, also:
 # sudo npm install -g @deepseek-ai/dsh@<previous DSH part>

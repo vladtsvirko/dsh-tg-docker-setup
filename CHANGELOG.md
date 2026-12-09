@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.2-rc.5-0.1.2
+
+### Fixed
+
+- **Update snapshots contain only setup-owned state.** The pre-update snapshot
+  used to archive the whole service home: rootless Podman storage (9.3 GB),
+  SwiftPM/Gradle/npm/Rust caches, and the AVD disks. A 25 GB home produced a
+  9.8 GB backup, archived a running emulator mid-write, and a rollback would
+  have replaced host and session files. The snapshot now captures `profiles`,
+  `sessions`, `attachments`, `skills`, `storages`, `dsh-setup`, `plugins`,
+  connector state, the small config files, the pnpm store, and `supervisor`.
+  Restore replaces only those paths, leaving caches, containers and AVDs
+  untouched. Tar's exit status is checked and a partial archive is rejected.
+
 ## 0.2.2-rc.5-0.1.1
 
 ### Fixed
