@@ -818,8 +818,10 @@ prepare() {
     if install_rea; then
       set_rea_patch on
       log "rea: VM tools enabled (template $REA_TEMPLATE)"
-    else
+    elif [ -f "$PROFILE_DIR/node_modules/$REA_PKG/package.json" ]; then
       set_rea_patch off
+    else
+      set_rea_patch none
     fi
   elif [ -f "$PROFILE_DIR/node_modules/$REA_PKG/package.json" ]; then
     set_rea_patch off

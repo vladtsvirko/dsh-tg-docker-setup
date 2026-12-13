@@ -4,7 +4,7 @@ Three artifacts, two release tracks. The setup is released as one unit with
 DSH; each plugin is released on its own and tracked by the setup's `plugins.json`.
 
 ```
-setup VERSION:  0.3.0-rc.1-0.1.0        tag v0.3.0-rc.1-0.1.0
+setup VERSION:  0.3.0-rc.1-0.1.1        tag v0.3.0-rc.1-0.1.1
 connector:      0.26.0                    tag v0.26.0
 penpot plugin:  0.11.0                     tag v0.11.0
 ```

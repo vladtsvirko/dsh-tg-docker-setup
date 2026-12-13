@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0-rc.1-0.1.1
+
+### Fixed
+
+- **A failed REA plugin install no longer leaves a dangling disabled row.**
+  When the local `dsh-rea-vm` package could not be installed, the entrypoint
+  wrote a `disabled` patch entry for a plugin that was not present. It now
+  leaves the managed block out entirely and logs the failure. The rest of the
+  profile is unchanged.
+
 ## 0.3.0-rc.1-0.1.0
 
 ### Added
