@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0-rc.1-0.0.0
+
+### Changed
+
+- **Aligned to DSH `0.3.0-rc.1`.** The setup installs this line and resets the
+  product part to `0.0.0`. The release adds a code-review page, the Session
+  panel, Web remote pairing, MCP/CLI connectors, side conversations, and
+  experimental IM plugins (Telegram/QQ/Feishu/Lark).
+- **Blocked on plugin releases.** The connector `0.25.1` and the Penpot plugin
+  `0.4.6`/`0.10.4` declare `>=0.1.0-rc.6 <0.3.0-0`; 0.3.0 is outside it. Both
+  need a release widening the peer range before this setup can ship. The
+  setup checks themselves pass (CLI, config catalog, cordis 4.2, deep
+  `--version`/`version-exemptions`).
+- Compatibility evidence: [Telegram connector](TG-CONNECTOR-INCOMPATIBILITIES.md),
+  [Penpot plugin](PENPOT-PLUGIN-INCOMPATIBILITIES.md).
+
 ## 0.2.2-rc.5-0.1.2
 
 ### Fixed

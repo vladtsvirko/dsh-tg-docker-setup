@@ -1,64 +1,57 @@
-# Telegram connector — DSH 0.2.2-rc.5 compatibility
+# Telegram connector — DSH 0.3.0-rc.1 compatibility
 
-Prepared by the nightly upstream watch for setup **0.2.2-rc.5-0.1.2**. Baseline: setup 0.2.1-rc.5-0.18.1 (DSH 0.2.1-rc.5); target DSH 0.2.2-rc.5. Telegram connector checked: **0.25.1** (catalog and npm latest).
+Prepared by the nightly upstream watch for setup **0.3.0-rc.1-0.0.0**. Baseline: setup 0.2.2-rc.5-0.1.2 (DSH 0.2.2-rc.5); target DSH 0.3.0-rc.1. Telegram connector checked: **0.25.1** (catalog).
 
-**Verdict: needs review.** No hard break was found, but the changes below have to be exercised on the new runtime before release.
+**Verdict: blocked.** A hard contract check failed, so this integration cannot be assumed to load on the target.
 
 ## Checks
 
-| Version | Check | Result | Evidence |
-| --- | --- | --- | --- |
-| 0.25.1 | peer `@deepseek-ai/cordis` | pass | `^4.0.1` vs `4.1.0` — target declares ~4.1.0 |
-| 0.25.1 | peer `@deepseek-ai/dsh-llm` | pass | `>=0.1.0-rc.6 <0.3.0-0` vs `0.2.2-rc.5` |
-| 0.25.1 | peer `@deepseek-ai/dsh-agent` | pass | `>=0.1.0-rc.6 <0.3.0-0` vs `0.2.2-rc.5` |
-| 0.25.1 | peer `@deepseek-ai/dsh-session` | pass | `>=0.1.0-rc.6 <0.3.0-0` vs `0.2.2-rc.5` |
-| 0.25.1 | client bundle | pass | `./lib/client.js`, `plugins.row.config` glue present |
-| 0.25.1 | bundle patch | pass | present |
-| 0.25.1 | imported runtime | review | 3 of 3 imported packages changed |
+| Check | Result | Evidence |
+| --- | --- | --- |
+| peer `@deepseek-ai/cordis` | pass | `^4.0.1` vs `4.2.0` — target declares ~4.2.0 |
+| peer `@deepseek-ai/dsh-llm` | **fail** | `>=0.1.0-rc.6 <0.3.0-0` vs `0.3.0-rc.1` |
+| peer `@deepseek-ai/dsh-agent` | **fail** | `>=0.1.0-rc.6 <0.3.0-0` vs `0.3.0-rc.1` |
+| peer `@deepseek-ai/dsh-session` | **fail** | `>=0.1.0-rc.6 <0.3.0-0` vs `0.3.0-rc.1` |
+| client bundle | pass | `./lib/client.js`, `plugins.row.config` glue present |
+| bundle patch | pass | present |
+| imported runtime | review | 3 of 3 imported packages changed |
 
 ## DSH changes this integration loads
 
 | Package | Files | Runtime | Types | Sample |
 | --- | --- | --- | --- | --- |
-| `@deepseek-ai/dsh-agent` | 43 | 4 | yes | `lib/index.js`, `lib/types/index.js`, `lib/types/model-selection.js` |
-| `@deepseek-ai/dsh-llm` | 63 | 8 | yes | `lib/index.js`, `lib/typert.host.js`, `lib/typert.remote-client.js` |
-| `@deepseek-ai/dsh-session` | 47 | 4 | yes | `lib/index.js`, `lib/types/index.js`, `lib/types/known-event-types.js` |
+| `@deepseek-ai/dsh-agent` | 26 | 5 | yes | `lib/index.js`, `lib/types/consumed-work.js`, `lib/types/dispatch.js` |
+| `@deepseek-ai/dsh-llm` | 60 | 12 | yes | `lib/types/request-images.js`, `lib/types/api-key.js`, `lib/index.js` |
+| `@deepseek-ai/dsh-session` | 67 | 12 | yes | `lib/types/fork-error.js`, `lib/types/session.js`, `lib/types/store.js` |
 
 “Files” counts every added, removed or changed file in the published tarball (version-only `package.json` edits are ignored). “Runtime” excludes type declarations and source maps.
 
 ## Breaks
 
-None found by these checks.
+- peer `@deepseek-ai/dsh-llm >=0.1.0-rc.6 <0.3.0-0` does not admit 0.3.0-rc.1
+- peer `@deepseek-ai/dsh-agent >=0.1.0-rc.6 <0.3.0-0` does not admit 0.3.0-rc.1
+- peer `@deepseek-ai/dsh-session >=0.1.0-rc.6 <0.3.0-0` does not admit 0.3.0-rc.1
 
 ## Needs review / UAT
 
-- **Model routing is fixed in connector 0.25.1.** `/model` records through
-  `agent.model.select()` on a live agent; a choice made while the session is
-  idle is applied when the agent starts; and a Web UI selection is adopted into
-  the binding. UAT: switch the model from the bot and from the Web UI, then
-  confirm both surfaces show the same route and the next turn uses it.
-- `@deepseek-ai/dsh-agent` changed (4 runtime files, public types changed).
-  `CreateAgentOptions` dropped the unused `parentAgent`; `session/created` is
-  now emitted before `setup`, and `agent/created` after it. Confirm a new
-  Telegram session still gets its preset and the Telegram prompt, and that a
-  resumed session keeps its recorded preset.
-- `@deepseek-ai/dsh-llm` changed (8 runtime files, public types changed). A
-  content refusal now ends as `CONTENT_REFUSED` instead of
-  `MALFORMED_RESPONSE`; check the bot's error text on a refused turn.
-- `@deepseek-ai/dsh-session` changed (4 runtime files, public types changed).
-  The log gains `model/selection`, `team/mode` and other team events. The
-  connector mirrors only `user/message` and `turn/start`; confirm a session
-  with a Web UI model switch still mirrors without duplicate turns.
-- The plugin manager replaced `BundleInfo.updatable` with `BundleInfo.update`
-  and added the `ManagementError` code `unexpected-package`. The connector does
-  not read `updatable`; verify `/plugins` still lists, updates and reports
-  failures.
-- Search default: on a DeepSeek provider route, 0.2.2 uses Messages search and
-  logs `web/deepseek-search-llm-request`; other routes stay on
-  `deepseek-search-api`. Run a searching turn from the bot and confirm the
-  result and the cost model are what you expect.
-- The client plugin manager changed; open the connector's config page, save the
-  token once, and confirm the live/reload transition.
+- **The peer range is the hard block.** The connector caps DSH at
+  `<0.3.0-0`; 0.3.0 is a new minor, so a connector release must widen the range
+  to `<0.4.0-0` and be tested before this setup can ship.
+- The code paths the connector uses are still present in 0.3.0:
+  `createUserMessage`, `SessionId`, `SessionEvent`, `session/event`,
+  `agents.create`/`resume`, `AgentHandle` and the live `agent.model`.
+  `CreateAgentOptions` gained `parentSource` and `createFromData`;
+  `dsh-session` moved the `Session` class to `./session.ts` (the root exports
+  its type) and removed `pluginRecord`/`SessionPreparation` (not used here).
+- `@deepseek-ai/dsh-llm` removed `assertUsableApiKey` (not used here) and kept
+  the message constructors; LLM failure codes changed — check a refused or
+  failed turn.
+- The plugin manager changed (43 files). Confirm `/plugins` still lists,
+  updates and rolls back bundles.
+- UAT: create and resume a Telegram session, `/model`, a Web UI model switch,
+  the plugin list, and a `present` delivery.
+- The client plugin manager changed; click through the connector's config page
+  and save the token once.
 
 ## Setup-side findings
 
@@ -66,47 +59,29 @@ These are shared by both integrations: `setup.sh` installs the runtime and write
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| dsh package | pass | 533 files changed: 13 runtime under lib/, 10 under src/, 495 under docs/ (install size) |
+| dsh package | pass | 440 files changed: 14 runtime under lib/, 3 under src/, 415 under docs/ (install size) |
 | setup CLI surface | pass | `allow-version`, `version-exemptions`, `--accept-risk` and `--dsh-version` are present |
 | dsh bin | pass | lib/bin.js |
-| cordis range | pass | ~4.0.5 -> ~4.1.0 |
-| dsh-plugin-manager package | pass | 93 files changed (14 runtime) |
-| dsh-app-boot package | pass | 80 files changed (2 runtime) |
+| cordis range | pass | ~4.1.0 -> ~4.2.0 |
+| dsh-plugin-manager package | pass | 43 files changed (10 runtime) |
+| dsh-app-boot package | pass | 38 files changed (2 runtime) |
 | model route config | pass | agent-default-model exposes provider and model |
-| `dsh --version` | pass | 0.2.2-rc.5 |
+| `dsh --version` | pass | 0.3.0-rc.1 |
 | `dsh plugin version-exemptions` | pass | answered |
 
 ## Upstream releases in range
 
-- `0.2.2-rc.1` (2026-11-04): Improve phone and tablet support with better on-screen keyboard interaction, navigation, and narrow layouts, keeping menus and actions accessible. by @Stevring, @turtle2099, @LegGasai, @EricMoin, @Saafo
-- `0.2.2-rc.2` (2026-11-11): Git Worktree supports reviewing changes by branch, commit, and file category, with GitHub reviews, synchronized viewed-file progress, and branch updates directly in DSH. by @LegGasai
-- `0.2.2-rc.3` (2026-11-13): Add an experimental DeepSeek chat import plugin to import past conversations from DeepSeek App or its web version into a workspace and continue chatting. by @imccyu
-- `0.2.2-rc.4` (2026-11-17): Improve handling of unexpected model responses. by @turtle2099
-- `0.2.2-rc.5` (2026-11-18): DeepSeek models use DeepSeek server-side search with no per-search charge; other models default to DeepSeek Search API. by @LegGasai
-
-## Upgrade guides in range
-
-- [`account-notification-fields`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.2.2-rc.5/docs/upgrade-guide/v0.2.2-rc.1/account-notification-fields) (0.2.2-rc.1)
-- [`account-remote-provider`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.2.2-rc.5/docs/upgrade-guide/v0.2.2-rc.1/account-remote-provider) (0.2.2-rc.1)
-- [`archive-worktrees`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.2.2-rc.5/docs/upgrade-guide/v0.2.2-rc.1/archive-worktrees) (0.2.2-rc.1)
-- [`attachment-error-codes`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.2.2-rc.5/docs/upgrade-guide/v0.2.2-rc.1/attachment-error-codes) (0.2.2-rc.1)
-- [`cua-ax-read-limits`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.2.2-rc.5/docs/upgrade-guide/v0.2.2-rc.1/cua-ax-read-limits) (0.2.2-rc.1)
-- [`cua-hover-ax-only`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.2.2-rc.5/docs/upgrade-guide/v0.2.2-rc.1/cua-hover-ax-only) (0.2.2-rc.1)
-- [`cua-native-platform`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.2.2-rc.5/docs/upgrade-guide/v0.2.2-rc.1/cua-native-platform) (0.2.2-rc.1)
-- [`dsh-doc-skill`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.2.2-rc.5/docs/upgrade-guide/v0.2.2-rc.1/dsh-doc-skill) (0.2.2-rc.1)
-- [`forge-change-request-overview`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.2.2-rc.5/docs/upgrade-guide/v0.2.2-rc.1/forge-change-request-overview) (0.2.2-rc.1)
-- [`forge-pinned-diff`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.2.2-rc.5/docs/upgrade-guide/v0.2.2-rc.1/forge-pinned-diff) (0.2.2-rc.1)
-- [`forge-review-reads`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.2.2-rc.5/docs/upgrade-guide/v0.2.2-rc.1/forge-review-reads) (0.2.2-rc.1)
-- [`plugin-update-method`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.2.2-rc.5/docs/upgrade-guide/v0.2.2-rc.1/plugin-update-method) (0.2.2-rc.1)
-- …and 9 more in the upstream `docs/upgrade-guide` tree.
+- `0.3.0-rc.1` (2026-12-12): Add a code review page for your related pull requests: view and act on them in one place, open a conversation with the agent inside the page, and open a single change request as a right-sidebar tab. by @LegGasai, @shigma, @imccyu, @turtle2099, @ZiyaZhang
 
 ## Decisions
 
-- **Connector 0.25.1 resolves the model-routing gap.** The setup now pins it as
-  the fresh-install floor; keep the two-surface switch check in UAT.
-- **Plugin catalog.** The catalog now pins connector `0.25.1` (npm latest
-  `0.25.1`); Penpot stays `0.4.6` while npm latest is `0.10.4`. Both pass; the
-  Penpot move remains optional and separate.
+- **Do not merge/tag this setup until both plugins ship.** The prepared
+  `0.3.0-rc.1-0.0.0` is a draft: connector `0.25.1` and Penpot `0.4.6`/
+  `0.10.4` reject 0.3.0 by peer range. Raise the setup's plugin `minimum`s only
+  after those releases exist.
+- **A built-in Telegram IM plugin now exists in 0.3.0** (experimental, with
+  QQ/Feishu/Lark). Decide whether the connector remains the product path or
+  the built-in is evaluated.
 
 ## Before this can ship
 
@@ -116,4 +91,4 @@ These are shared by both integrations: `setup.sh` installs the runtime and write
 - [ ] Load this plugin on the new runtime and exercise its page or bot commands.
 - [ ] Only then tag the prepared version; tags are immutable.
 
-Generated 2026-12-08T00:00:51Z by `scripts/upstream-watch.mjs`. Static checks unless `--deep` ran; see `docs/UPSTREAM-WATCH.md`.
+Generated 2026-12-13T00:00:41Z by `scripts/upstream-watch.mjs`. Static checks unless `--deep` ran; see `docs/UPSTREAM-WATCH.md`.
