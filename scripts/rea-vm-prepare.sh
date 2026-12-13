@@ -58,6 +58,12 @@ command -v cloud-localds >/dev/null 2>&1 || die "cloud-localds is missing"
 [ -r /dev/kvm ] || warn "KVM is not readable; the template build will use slow TCG emulation"
 
 mkdir -p "$ROOT/base" "$ROOT/runs" "$ROOT/keys"
+avail_mb="$(df -Pk "$ROOT" | awk 'NR == 2 { print int($4 / 1024) }')"
+need_mb=6000
+[ "$PROFILE" = full ] && need_mb=10000
+if [ -n "$avail_mb" ] && [ "$avail_mb" -lt "$need_mb" ]; then
+  die "not enough disk under $ROOT: ${avail_mb} MiB free, ${need_mb} MiB needed"
+fi
 
 cleanup() {
   "$VM" down "$BUILD_NAME" --force >/dev/null 2>&1 || true
@@ -96,6 +102,9 @@ qemu-img convert -f qcow2 -O qcow2 "$build_disk" "$flat"
 chmod 0444 "$flat"
 [ "$(id -u)" = 0 ] && chown root:root "$flat" || true
 ln -sfn "$flat" "$base"
+# A rebuild should not accumulate 2-6 GB templates in the base cache.
+find "$ROOT/base" -maxdepth 1 -type f -name "${TEMPLATE}-*.qcow2" \
+  ! -name "$(basename "$flat")" -delete 2>/dev/null || true
 cat >"$ROOT/base/${TEMPLATE}.json" <<EOF
 {"template":"${TEMPLATE}","profile":"${PROFILE}","image":"$(basename "$flat")","built_at":"$(date -u +%Y-%m-%dT%H:%M:%SZ)","rea_version":"${REA_VERSION:-7.1.0}"}
 EOF

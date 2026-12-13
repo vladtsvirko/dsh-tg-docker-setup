@@ -8,7 +8,7 @@
 # never booted after it has been flattened.
 #
 # The setup ships the REA component behind the interactive installer. The same
-# script backs `./setup.sh rea` maintenance and is linked as
+# script backs the Host plugin and is linked as
 # /usr/local/bin/dsh-rea-vm for the Host plugin.
 set -euo pipefail
 shopt -s nullglob
@@ -25,7 +25,7 @@ REA_TEMPLATE="${REA_VM_TEMPLATE:-rea-template}"
 DEFAULT_IMAGE_URL="https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2"
 DEFAULT_MEMORY="${DSH_VM_MEMORY:-2G}"
 DEFAULT_CPUS="${DSH_VM_CPUS:-2}"
-DEFAULT_DISK="${DSH_VM_DISK:-20G}"
+DEFAULT_DISK="${DSH_VM_DISK:-40G}"
 DEFAULT_ACCEL="${DSH_VM_ACCEL:-auto}"
 DEFAULT_PACKAGES="${DSH_VM_PACKAGES-git curl ca-certificates}"
 SSH_USER="${DSH_VM_SSH_USER:-dsh}"
@@ -112,19 +112,19 @@ key_init() {
   [ -f "$KEY" ] && return 0
   command -v ssh-keygen >/dev/null 2>&1 || die "missing ssh-keygen (apt install openssh-client)"
   log "generating SSH key: $KEY"
-  ssh-keygen -q -t ed25519 -N '' -C "dsh-vm" -f "$KEY"
+  ssh-keygen -q -t ed25519 -N '' -C "rea-vm" -f "$KEY"
   chmod 600 "$KEY"
 }
 
 require_runtime() {
   local missing=0 c
   for c in qemu-system-x86_64 qemu-img cloud-localds; do
-    command -v "$c" >/dev/null 2>&1 || { warn "missing $c — run: dsh-vm host-setup"; missing=1; }
+    command -v "$c" >/dev/null 2>&1 || { warn "missing $c — run: rea-vm host-setup"; missing=1; }
   done
   for c in ssh scp ssh-keygen curl python3; do
     command -v "$c" >/dev/null 2>&1 || { warn "missing $c"; missing=1; }
   done
-  [ "$missing" = 0 ] || die "host prerequisites are not installed (dsh-vm doctor)"
+  [ "$missing" = 0 ] || die "host prerequisites are not installed (rea-vm doctor)"
 }
 
 accel_resolved=""
@@ -134,7 +134,7 @@ resolve_accel() {
   local want="${1:-auto}"
   case "$want" in
     kvm)
-      kvm_ok || die "/dev/kvm is not readable/writable by $(id -un) — add the user to the kvm group and restart dsh.service (dsh-vm host-setup)"
+      kvm_ok || die "/dev/kvm is not readable/writable by $(id -un) — add the user to the kvm group and restart dsh.service (rea-vm host-setup)"
       accel_resolved="kvm"
       ;;
     tcg)
@@ -187,7 +187,7 @@ state_of() {
 lock_acquire() {
   mkdir -p "$VM_ROOT"
   exec 9>"$LOCK_FILE"
-  flock -w "${DSH_VM_LOCK_TIMEOUT:-60}" 9 || die "another dsh-vm operation is running"
+  flock -w "${DSH_VM_LOCK_TIMEOUT:-60}" 9 || die "another rea-vm operation is running"
 }
 
 lock_release() {
@@ -239,7 +239,7 @@ require_vm() {
   local name="$1" run
   validate_name "$name"
   run="$(run_dir "$name")"
-  [ -d "$run" ] || die "no VM named '$name' (dsh-vm list)"
+  [ -d "$run" ] || die "no VM named '$name' (rea-vm list)"
   printf '%s' "$run"
 }
 
@@ -254,7 +254,7 @@ ensure_base() {
     download_image "$DEFAULT_IMAGE_URL" "$target"
     return 0
   fi
-  die "base image '$name' not found at $target — run: dsh-vm init --name $name --image <url|path>"
+  die "base image '$name' not found at $target — run: rea-vm init --name $name --image <url|path>"
 }
 
 download_image() {
@@ -306,10 +306,10 @@ ${pkg_lines}growpart:
 resize_rootfs: true
 runcmd:
   - [ sh, -c, "install -d -o ${SSH_USER} -g ${SSH_USER} /work" ]
-final_message: "dsh-vm ${name} ready after \$UPTIME seconds"
+final_message: "rea-vm ${name} ready after \$UPTIME seconds"
 EOF
   cat > "$run/meta-data" <<EOF
-instance-id: dsh-vm-${name}-$(date +%s)-${RANDOM}
+instance-id: rea-vm-${name}-$(date +%s)-${RANDOM}
 local-hostname: ${name}
 EOF
   cloud-localds "$run/seed.iso" "$run/user-data" "$run/meta-data"
@@ -341,7 +341,7 @@ launch_qemu() {
   local accel_arg
   if [ "$accel" = kvm ]; then cpu="host"; accel_arg="kvm"; else cpu="Nehalem"; accel_arg="tcg,thread=multi"; fi
   if ! qemu-system-x86_64 \
-      -name "dsh-vm-${name}" \
+      -name "rea-vm-${name}" \
       -machine "pc,smm=off" \
       -accel "$accel_arg" \
       -cpu "$cpu" \
@@ -434,11 +434,11 @@ print_vm_banner() {
   cat >&2 <<EOF
 
 vm '$name' is running
-  ssh:    dsh-vm ssh $name
-  exec:   dsh-vm exec $name -- '<command>'
+  ssh:    rea-vm ssh $name
+  exec:   rea-vm exec $name -- '<command>'
   port:   127.0.0.1:${port} -> guest :22
-  logs:   dsh-vm logs $name -f
-  reset:  dsh-vm reset $name     stop: dsh-vm down $name
+  logs:   rea-vm logs $name -f
+  reset:  rea-vm reset $name     stop: rea-vm down $name
 EOF
 }
 
@@ -463,7 +463,7 @@ start_vm() {
 
   if [ -d "$run" ] && is_running "$run"; then
     lock_release
-    die "VM '$name' is already running (dsh-vm status $name)"
+    die "VM '$name' is already running (rea-vm status $name)"
   fi
 
   mkdir -p "$run"
@@ -537,9 +537,9 @@ cmd_doctor() {
   echo "vm root:   $VM_ROOT ($([ -w "$VM_ROOT" ] && echo writable || echo NOT-writable))"
   echo "disk free: $(df -Pk "$VM_ROOT" 2>/dev/null | awk 'NR==2{printf "%.0f GiB", $4/1048576}')"
   for t in "$BASE_DIR"/*.qcow2; do [ -f "$t" ] && bases+="$(basename "$t" .qcow2) "; done
-  echo "bases:     ${bases:-none (dsh-vm init)}"
+  echo "bases:     ${bases:-none (rea-vm init)}"
   if [ -f "$(base_path "$REA_TEMPLATE")" ]; then
-    echo "template:  $REA_TEMPLATE ($(du -h "$(base_path "$REA_TEMPLATE")" 2>/dev/null | cut -f1))"
+    echo "template:  $REA_TEMPLATE ($(du -hL "$(base_path "$REA_TEMPLATE")" 2>/dev/null | cut -f1))"
   else
     echo "template:  $REA_TEMPLATE MISSING (setup.sh rea install)"
   fi
@@ -548,27 +548,27 @@ cmd_doctor() {
     echo "status:    ready ($([ "$kvm" = yes ] && echo kvm || echo "tcg only — slow"))"
     return 0
   fi
-  echo "status:    not ready — run 'dsh-vm host-setup' as root"
+  echo "status:    not ready — run 'rea-vm host-setup' as root"
   return 1
 }
 
 cmd_host_setup() {
   cat <<EOF
-# One-time host setup for dsh-vm. Run as root on this host, in one shell.
+# One-time host setup for rea-vm. Run as root on this host, in one shell.
 # It installs QEMU/cloud-init tooling, lets the service user open /dev/kvm,
-# and puts dsh-vm on PATH. The last line restarts the runtime, so the current
+# and puts rea-vm on PATH. The last line restarts the runtime, so the current
 # agent session ends — run it when that is acceptable.
 
 apt-get update
 apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
 usermod -aG kvm ${SERVICE_USER:-dsh}
-ln -sfn ${SELF} /usr/local/bin/dsh-vm
+ln -sfn ${SELF} /usr/local/bin/rea-vm
 systemctl restart dsh.service
 
 # Then, as ${SERVICE_USER:-dsh}:
-#   dsh-vm doctor
-#   dsh-vm init
-#   dsh-vm up test --wait
+#   rea-vm doctor
+#   rea-vm init
+#   rea-vm up test --wait
 EOF
 }
 
@@ -642,17 +642,17 @@ cmd_up() {
 }
 
 cmd_wait() {
-  local name="${1:?usage: dsh-vm wait NAME [SECONDS]}" timeout="${2:-$DEFAULT_TIMEOUT}" run
+  local name="${1:?usage: rea-vm wait NAME [SECONDS]}" timeout="${2:-$DEFAULT_TIMEOUT}" run
   shift || true
   run="$(require_vm "$name")"
   wait_ssh "$run" "$name" "$timeout"
 }
 
 cmd_ssh() {
-  local name="${1:?usage: dsh-vm ssh NAME [command...]}" run port
+  local name="${1:?usage: rea-vm ssh NAME [command...]}" run port
   shift || true
   run="$(require_vm "$name")"
-  is_running "$run" || die "VM '$name' is not running (dsh-vm up $name)"
+  is_running "$run" || die "VM '$name' is not running (rea-vm up $name)"
   port="$(meta_get "$run" PORT)"
   if [ $# -eq 0 ]; then
     ssh -t -i "$KEY" -p "$port" "${SSH_OPTS[@]}" "${SSH_USER}@127.0.0.1"
@@ -662,17 +662,17 @@ cmd_ssh() {
 }
 
 cmd_exec() {
-  local name="${1:?usage: dsh-vm exec NAME -- COMMAND}" run
+  local name="${1:?usage: rea-vm exec NAME -- COMMAND}" run
   shift || true
   [ "${1:-}" = "--" ] && shift
   [ $# -gt 0 ] || die "exec needs a command (use -- before it)"
   run="$(require_vm "$name")"
-  is_running "$run" || die "VM '$name' is not running (dsh-vm up $name)"
+  is_running "$run" || die "VM '$name' is not running (rea-vm up $name)"
   ssh_cmd "$run" "$*"
 }
 
 cmd_push() {
-  local name="${1:?usage: dsh-vm push NAME LOCAL REMOTE}" local_path="${2:?}" remote="${3:?}" run port
+  local name="${1:?usage: rea-vm push NAME LOCAL REMOTE}" local_path="${2:?}" remote="${3:?}" run port
   run="$(require_vm "$name")"
   port="$(meta_get "$run" PORT)"
   is_running "$run" || die "VM '$name' is not running"
@@ -680,7 +680,7 @@ cmd_push() {
 }
 
 cmd_pull() {
-  local name="${1:?usage: dsh-vm pull NAME REMOTE LOCAL}" remote="${2:?}" local_path="${3:?}" run port
+  local name="${1:?usage: rea-vm pull NAME REMOTE LOCAL}" remote="${2:?}" local_path="${3:?}" run port
   run="$(require_vm "$name")"
   port="$(meta_get "$run" PORT)"
   is_running "$run" || die "VM '$name' is not running"
@@ -753,7 +753,7 @@ cmd_logs() {
       *) name="$1"; shift ;;
     esac
   done
-  [ -n "$name" ] || die "usage: dsh-vm logs NAME [-f]"
+  [ -n "$name" ] || die "usage: rea-vm logs NAME [-f]"
   local run; run="$(require_vm "$name")"
   if [ "$follow" = 1 ]; then tail -n "$lines" -f "$run/console.log"; else tail -n "$lines" "$run/console.log"; fi
 }
@@ -766,7 +766,7 @@ cmd_down() {
       *) name="$1"; shift ;;
     esac
   done
-  [ -n "$name" ] || die "usage: dsh-vm down NAME [--force]"
+  [ -n "$name" ] || die "usage: rea-vm down NAME [--force]"
   run="$(require_vm "$name")"
   if ! is_running "$run"; then
     rm -f "$run/qemu.pid" "$run/qmp.sock"
@@ -798,7 +798,7 @@ cmd_reset() {
       *) name="$1"; shift ;;
     esac
   done
-  [ -n "$name" ] || die "usage: dsh-vm reset NAME"
+  [ -n "$name" ] || die "usage: rea-vm reset NAME"
   run="$(require_vm "$name")"
   memory="$(meta_get "$run" MEMORY)"; memory="${memory:-$DEFAULT_MEMORY}"
   cpus="$(meta_get "$run" CPUS)"; cpus="${cpus:-$DEFAULT_CPUS}"
@@ -820,7 +820,7 @@ cmd_destroy() {
       *) name="$1"; shift ;;
     esac
   done
-  [ -n "$name" ] || die "usage: dsh-vm destroy NAME [--yes]"
+  [ -n "$name" ] || die "usage: rea-vm destroy NAME [--yes]"
   run="$(require_vm "$name")"
   if [ "$yes" != 1 ]; then
     [ -t 0 ] || die "refusing to delete '$name' without --yes"
@@ -855,7 +855,7 @@ main() {
     destroy|rm) cmd_destroy "$@" ;;
     version|--version) cmd_version ;;
     help|-h|--help) usage ;;
-    *) die "unknown command '$cmd' (dsh-vm help)" ;;
+    *) die "unknown command '$cmd' (rea-vm help)" ;;
   esac
 }
 

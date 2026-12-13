@@ -32,9 +32,9 @@ export function createController(options) {
   const vmScript = config.vmScript ?? '/usr/local/bin/dsh-rea-vm'
   const name = config.name ?? 'rea'
   const template = config.template ?? 'rea-template'
-  const memory = config.memory ?? '6G'
+  const memory = config.memory ?? '4G'
   const cpus = config.cpus ?? 4
-  const disk = config.disk ?? '30G'
+  const disk = config.disk ?? '40G'
   const timeoutSeconds = config.timeoutSeconds ?? 300
   const sshUser = config.sshUser ?? 'dsh'
   const sshKey = config.sshKey ?? path.join(vmRoot, 'keys', 'id_ed25519')

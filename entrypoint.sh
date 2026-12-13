@@ -100,6 +100,8 @@ REA_ENABLED="${DSH_REA:-0}"
 REA_TEMPLATE="${REA_VM_TEMPLATE:-rea-template}"
 REA_PROFILE="${REA_VM_PROFILE:-standard}"
 REA_TOOL_FAMILIES="${REA_VM_TOOL_FAMILIES:-artifact,android,apktool,flutter}"
+REA_MEMORY="${REA_VM_MEMORY:-$([ "$REA_PROFILE" = full ] && echo 6G || echo 4G)}"
+REA_DISK="${REA_VM_DISK:-40G}"
 REA_PKG="dsh-rea-vm"
 REA_SRC="$SETUP_DIR/components/dsh-rea-vm"
 
@@ -779,6 +781,8 @@ set_rea_patch() {
   config:
     vmScript: /usr/local/bin/dsh-rea-vm
     template: $REA_TEMPLATE
+    memory: $REA_MEMORY
+    disk: $REA_DISK
     toolFamilies: $REA_TOOL_FAMILIES
     ghidra: $ghidra
 # <<< dsh-rea

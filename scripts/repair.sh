@@ -505,6 +505,28 @@ check_data_owner() {
   fi
 }
 
+# REA is optional. When enabled, the template and the Host plugin are both part
+# of the capability; a missing one is a real failure, not a cosmetic warning.
+check_rea() {
+  local enabled template profile node_dir
+  enabled="$(env_last DSH_REA 2>/dev/null || true)"
+  [ "$enabled" = 1 ] || { ok "rea-vm" "not enabled"; return 0; }
+  template="$(env_last REA_VM_TEMPLATE 2>/dev/null || true)"
+  template="${template:-rea-template}"
+  profile="$(env_last REA_VM_PROFILE 2>/dev/null || true)"
+  profile="${profile:-standard}"
+  node_dir="$DIR/data/home/profiles/web/node_modules/dsh-rea-vm"
+  if [ ! -f "$DIR/data/vm/base/$template.qcow2" ]; then
+    fails "rea-vm" "enabled but the $template template is missing; rebuild with sudo $DIR/setup.sh and select REA"
+  elif [ ! -f "$node_dir/package.json" ]; then
+    fails "rea-vm" "enabled but the dsh-rea-vm plugin is not installed; restart dsh.service or re-run setup"
+  elif [ ! -x "$DIR/scripts/rea-vm.sh" ]; then
+    fails "rea-vm" "the rea-vm launcher is missing from the checkout"
+  else
+    ok "rea-vm" "$template template present ($profile), plugin installed"
+  fi
+}
+
 main() {
   SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
   DATA_DIR="$DIR/data"
@@ -526,6 +548,7 @@ main() {
   check_design_tls
   check_penpot_token
   check_data_owner
+  check_rea
   echo
   if [ "$PROBLEMS" -gt 0 ]; then
     log "$PROBLEMS problem(s), $WARNINGS warning(s)$([ "$FIX" = 1 ] || echo ' — rerun with --fix')"

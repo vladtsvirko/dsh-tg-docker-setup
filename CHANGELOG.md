@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0-rc.1-0.1.0
+
+### Added
+
+- **Optional REA reverse-engineering VM.** The interactive installer now offers
+  `none`, `standard` (REA + JADX + apktool + Chromium) or `full` (adds Ghidra
+  12.2 and JDK 25). The setup builds one immutable Debian template and installs
+  a setup-owned `dsh-rea-vm` Host plugin. Each `rea_vm_start` clones the
+  template into a fresh guest; `rea_vm_stop` destroys the clone and withdraws
+  the `mcp__rea_vm__*` tools. The template is never booted after it is built.
+- The plugin exposes `rea_vm_start`, `rea_vm_stop`, `rea_vm_status`,
+  `rea_vm_push` and `rea_vm_pull`. REA uses the existing scoped tool families
+  (`artifact,android,apktool,flutter` by default; `native,session` for full).
+- `setup.sh doctor` checks the template and plugin when REA is enabled.
+
+The choice is interactive, not a `--rea` flag. `REA_INSTALL=none|standard|full`
+is accepted in an unattended answers file, and `REA_VM_PROFILE`,
+`REA_VM_TEMPLATE` and `REA_VM_MEMORY` tune the component. A failed template
+build disables REA without blocking DSH. The component is setup-owned and
+versioned with this release; it is not a fourth plugin release track.
+
 ## 0.3.0-rc.1-0.0.0
 
 ### Changed

@@ -319,7 +319,7 @@ EOF
 CONFIG_KEYS="CONTAINERS DIR SERVICE_USER DSH_PORT DSH_BIND_IP DSH_PUBLIC_URL DSH_PROVIDER DSH_MODEL DSH_RESOURCE_PERCENT
 DSH_TELEGRAM_BOT_TOKEN ALLOWED_USER_IDS DSH_ADMIN_USER_ID DSH_UPDATER_TOKEN DESIGN DSH_PLUGINS DSH_DEVTOOLS DSH_DESIGN_PORT DSH_DESIGN_TLS_PORT PROVIDER_KEY
 PENPOT_ACCESS_TOKEN DSH_TELEGRAM_PUBLISHER_TOKENS GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_PROVIDER GIT_TOKEN GIT_HOST
-GIT_AUTH GIT_KEY GIT_KNOWN_HOSTS GIT_PROFILES_FILE REA_INSTALL REA_VM_PROFILE REA_VM_TEMPLATE"
+GIT_AUTH GIT_KEY GIT_KNOWN_HOSTS GIT_PROFILES_FILE REA_INSTALL REA_VM_PROFILE REA_VM_TEMPLATE REA_VM_MEMORY"
 load_config() {
   local file="$1" line key value
   [ -f "$file" ] || die "no config file: $file"
@@ -836,9 +836,11 @@ DEVTOOLS_ROOT="${DSH_DEVTOOLS_ROOT:-/opt/dsh-devtools}"
 REA_INSTALL="${REA_INSTALL:-}"
 REA_VM_PROFILE_ENV="${REA_VM_PROFILE:-}"
 REA_VM_TEMPLATE_ENV="${REA_VM_TEMPLATE:-}"
+REA_VM_MEMORY_ENV="${REA_VM_MEMORY:-}"
 REA_VM_PROFILE="${REA_VM_PROFILE_ENV:-standard}"
 REA_VM_TEMPLATE="${REA_VM_TEMPLATE_ENV:-rea-template}"
 REA_VM_TOOL_FAMILIES="${REA_VM_TOOL_FAMILIES:-}"
+REA_VM_MEMORY="${REA_VM_MEMORY:-}"
 REA_SET="${REA_SET:-0}"
 [ -n "$REA_INSTALL" ] && REA_SET=1
 REA_REQUESTED=0
@@ -1084,6 +1086,7 @@ read_existing_env() {
     fi
     [ -n "$REA_VM_PROFILE_ENV" ] || REA_VM_PROFILE="$(sed -n 's/^REA_VM_PROFILE=//p' "$DIR/.env" | tail -1)"
     [ -n "$REA_VM_TEMPLATE_ENV" ] || REA_VM_TEMPLATE="$(sed -n 's/^REA_VM_TEMPLATE=//p' "$DIR/.env" | tail -1)"
+    [ -n "$REA_VM_MEMORY_ENV" ] || REA_VM_MEMORY="$(sed -n 's/^REA_VM_MEMORY=//p' "$DIR/.env" | tail -1)"
     [ -n "$REA_VM_PROFILE" ] || REA_VM_PROFILE=standard
     [ -n "$REA_VM_TEMPLATE" ] || REA_VM_TEMPLATE=rea-template
   fi
@@ -2178,6 +2181,11 @@ Options:
                          to build, but Apple login is opt-in and only required
                          to sign/deploy. Android is JDK + SDK + NDK. Each is
                          several GB and is not replaced by a setup update.
+                         The interactive installer also offers an optional
+                         REA reverse-engineering VM (none/standard/full):
+                         one immutable template, cloned per start. There is
+                         no --rea flag; use the prompt or REA_INSTALL in an
+                         answers file. See docs/REA-VM.md.
   --plugins suggested|none
                          suggested: install the latest npm release of the
                          Telegram connector (with a bot token) and, when the
@@ -2231,7 +2239,7 @@ setup.sh status — the deployment at a glance.
 
 Prints the setup and DSH versions, the service and updater states, the web
 answer, the installed Telegram adapter version, the optional mobile toolchains
-(installed or requested-but-missing), and the firewall hint.
+and REA VM (installed or requested-but-missing), and the firewall hint.
 EOF
       ;;
     doctor)
@@ -2242,8 +2250,9 @@ setup.sh doctor — check the deployment.
   sudo ./setup.sh doctor --fix
 
 Checks the env file, provider key, stored credential, patch layer, registry,
-instance lock, version, service, web port, design assets, TLS certificate and
-Penpot token. --fix repairs the safe subset and needs root for ownership.
+instance lock, version, service, web port, design assets, TLS certificate,
+Penpot token and the optional REA template/plugin. --fix repairs the safe
+subset and needs root for ownership.
 EOF
       ;;
     devtools)
@@ -3327,8 +3336,10 @@ write_env() {
     set_env REA_VM_TEMPLATE "$REA_VM_TEMPLATE" "$file"
     if [ "$REA_VM_PROFILE" = full ]; then
       set_env REA_VM_TOOL_FAMILIES "${REA_VM_TOOL_FAMILIES:-artifact,android,apktool,flutter,native,session}" "$file"
+      set_env REA_VM_MEMORY "${REA_VM_MEMORY:-6G}" "$file"
     else
       set_env REA_VM_TOOL_FAMILIES "${REA_VM_TOOL_FAMILIES:-artifact,android,apktool,flutter}" "$file"
+      set_env REA_VM_MEMORY "${REA_VM_MEMORY:-4G}" "$file"
     fi
   else
     set_env DSH_REA 0 "$file"
@@ -3841,6 +3852,10 @@ if [ "$DEVTOOLS" != none ]; then
   if devtools_has ios && devtools_installed ios; then
     printf '    xtool:   finish once as %s: sudo -u %s -H env HOME=%s xtool setup\n' "$SERVICE_USER" "$SERVICE_USER" "$DATA_HOME"
   fi
+fi
+if [ "$(env_get DSH_REA)" = 1 ]; then
+  printf '    rea:     VM tools enabled; template %s (%s), start with the REA VM tool\n' \
+    "$(env_get REA_VM_TEMPLATE)" "$(env_get REA_VM_PROFILE)"
 fi
 printf '    logs:    journalctl -u dsh.service -f\n'
 if [ -z "$(grep -E '^(OPENCODE_GO_API_KEY|DEEPSEEK_API_KEY)=.+' "$DIR/.env" 2>/dev/null || true)" ]; then

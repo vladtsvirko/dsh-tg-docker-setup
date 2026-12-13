@@ -39,6 +39,9 @@ session between the two.
 | `plugins.json` | Exact npm plugin specs, GitHub fallbacks and the minimum each boot enforces |
 | `design/` | Penpot compose stack on Podman + the `penpot` CLI (`--design penpot`, `setup.sh penpot`) |
 | `scripts/devtools.sh` | Installs, inspects and removes the optional mobile toolchains |
+| `components/dsh-rea-vm/` | Setup-owned Host plugin for the optional REA VM |
+| `scripts/rea-vm.sh` | Clone/start/stop the prepared REA template |
+| `docs/REA-VM.md` | The optional REA reverse-engineering VM |
 | `docs/FIRST-RUN.md` | The guided first run |
 | `docs/HOST.md` | The host deployment: layout, containers, resource limits, security boundary |
 | `docs/VERSIONS.md` | Version scheme and update rules |
@@ -90,7 +93,8 @@ Run it as a normal user with `sudo` available, or as root. It:
    (`/opt/dsh-setup` as root, `~/dsh-setup` otherwise),
 2. downloads that release into a git checkout — which is what makes
    `setup.sh update` work later,
-3. asks four required answers plus one optional mobile-toolchain question,
+3. asks four required answers plus optional mobile-toolchain and REA VM
+   questions,
    shows the plan with working defaults for the rest, offers one `Customize`
    question, then asks `Proceed? [Y/n]`,
 4. asks what the agent should commit as, and optionally for one or more git
@@ -112,7 +116,7 @@ curl -fsSL …/setup.sh | bash -s -- --yes --config answers.env
 ```
 
 The release the one-liner fetches is the newest tag; pin it with `--ref
-v0.3.0-rc.1-0.0.0`. `--dir` moves the deployment directory (default `/srv/dsh`).
+v0.3.0-rc.1-0.1.0`. `--dir` moves the deployment directory (default `/srv/dsh`).
 If Node is already installed and you would rather manage it yourself, pass
 `--no-deps`: the installer then fails with the exact command to run instead of
 touching apt.
@@ -155,6 +159,27 @@ token xtool refuses `dev run` and `build --sign`. Android accepts the SDK
 license when you choose it. No Android Studio and no emulator. With connector
 0.23.0 the same state and actions are under **System → Mobile toolchains** in
 Telegram. Details: [docs/DEVTOOLS.md](docs/DEVTOOLS.md).
+
+### REA reverse-engineering VM
+
+The first interactive run also asks:
+
+```
+Install REA VM (none/standard/full)
+```
+
+`standard` builds a Debian template with REA, JADX, apktool and Chromium;
+`full` adds Ghidra 12.2 and JDK 25. The template is cloned per start and is
+never booted itself. The setup installs the matching Host plugin and exposes
+`rea_vm_start`, `rea_vm_stop`, `rea_vm_status`, `rea_vm_push` and `rea_vm_pull`.
+The REA tools (`mcp__rea_vm__*`) exist only while a clone is running, so a
+stopped VM costs no model context.
+
+The template build needs `/dev/kvm` and a few GB of free space. It is optional:
+a failed build disables REA and the rest of the setup still installs. There is
+no `--rea` flag; re-run the installer and choose it in Customize to change the
+choice. Details, resource guidance and the rebuild command:
+[docs/REA-VM.md](docs/REA-VM.md).
 
 ### Resource limits
 
@@ -266,12 +291,32 @@ implementation workflow they cover. `/skills` lists them all by name.
 | `DSH_UPDATE_TIMEOUT_SECONDS` | Deadline for a supervisor job and for an updater apply, default `900`; the updater's own fallback is `1800`. |
 | `DSH_UPDATER_TOKEN` | Bearer token for the updater service. Empty makes it refuse work; `/system update setup` then prints the host fallback. Treat it as a root credential. |
 
+## REA reverse-engineering VM (optional)
+
+The interactive installer offers a **REA VM**: `standard` (REA + JADX +
+apktool + Chromium) or `full` (adds Ghidra + JDK 25). The setup builds one
+immutable template and installs a Host plugin that clones it on demand. Each
+start gets a fresh guest; `rea_vm_stop` destroys the clone, and the REA tools
+are removed from the model until the next start. The template is never booted
+after it is built.
+
+```text
+rea_vm_start  → clone template → `mcp__rea_vm__*` tools
+rea_vm_stop   → withdraw tools → destroy clone
+```
+
+There is no `--rea` flag; choose it in the installer, or use
+`REA_INSTALL=standard|full|none` in an unattended answers file. The VM lives
+inside the runtime's cgroup, has no host mount and no real credentials; it is
+not a sandbox for the agent itself. See [docs/REA-VM.md](docs/REA-VM.md) for
+the tools, template contents, resource limits and rebuild command.
+
 ## Versioning and compatibility
 
 Three artifacts, two release tracks:
 
 ```
-setup          0.3.0-rc.1-0.0.0      tag v0.3.0-rc.1-0.0.0
+setup          0.3.0-rc.1-0.1.0      tag v0.3.0-rc.1-0.1.0
 connector      0.26.0                 tag v0.26.0
 penpot plugin  0.11.0                 tag v0.11.0
 ```

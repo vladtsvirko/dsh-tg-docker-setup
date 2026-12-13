@@ -1,6 +1,6 @@
 # Acceptance run: the native install
 
-These steps were written for `v0.3.0-rc.1-0.0.0`; if you are accepting a later
+These steps were written for `v0.3.0-rc.1-0.1.0`; if you are accepting a later
 tag, substitute it everywhere below.
 
 One run, ~20 minutes. The point is not to see it work once, but to see the
@@ -33,8 +33,8 @@ in step 7.
 Install the way a stranger would — one downloaded file:
 
 ```sh
-wget -qO- https://raw.githubusercontent.com/vladtsvirko/dsh-tg-docker-setup/v0.3.0-rc.1-0.0.0/setup.sh | sudo bash -s -- --check --dir /srv/dsh
-wget -qO- https://raw.githubusercontent.com/vladtsvirko/dsh-tg-docker-setup/v0.3.0-rc.1-0.0.0/setup.sh | sudo bash -s -- --dir /srv/dsh
+wget -qO- https://raw.githubusercontent.com/vladtsvirko/dsh-tg-docker-setup/v0.3.0-rc.1-0.1.0/setup.sh | sudo bash -s -- --check --dir /srv/dsh
+wget -qO- https://raw.githubusercontent.com/vladtsvirko/dsh-tg-docker-setup/v0.3.0-rc.1-0.1.0/setup.sh | sudo bash -s -- --dir /srv/dsh
 ```
 
 All `./setup.sh` and `./setup.sh update` checks below run from `/srv/dsh`.
@@ -47,7 +47,7 @@ All `./setup.sh` and `./setup.sh update` checks below run from `/srv/dsh`.
       `Proceed? [Y/n]`
 - [ ] it installs Node 22 (and says so), then `dsh` and `pnpm`; a missing Podman
       daemon is not an error for this run
-- [ ] the installer ends with `==> installed: 0.3.0-rc.1-0.0.0`
+- [ ] the installer ends with `==> installed: 0.3.0-rc.1-0.1.0`
 - [ ] the self-check that follows reports `clean`: `service`, `web` and
       `data-owner` all ok
 - [ ] `sudo ./setup.sh doctor` (no `--fix`) exits 0 and names the deployed
@@ -76,7 +76,7 @@ All `./setup.sh` and `./setup.sh update` checks below run from `/srv/dsh`.
 - [ ] tap it, add the bot to a new group with Topics enabled: the group gets a
       dashboard
 - [ ] `/new` in the group creates a topic; a message in it gets a streamed answer
-- [ ] `/system status` shows: version `0.3.0-rc.1-0.0.0`, the admin line,
+- [ ] `/system status` shows: version `0.3.0-rc.1-0.1.0`, the admin line,
       `web: 127.0.0.1:<port> answered …`, `key: set`,
       `registry: 1 workspace(s) in the runtime · 1 bound to Telegram`,
       `data: … this runtime`, `last agent error: none`
@@ -150,6 +150,33 @@ default run.
 - [ ] `./setup.sh devtools remove --tools ios` removes only the iOS tree and
       leaves the Android tree; `.env` says `DSH_DEVTOOLS=android`
 - [ ] `./setup.sh update` does not reinstall or change either tree
+
+## 7c. REA VM (only if you chose it)
+
+Use a guest with `/dev/kvm` and enough free disk for the template. The setup's
+own 4 GB UAT VM works for the standard profile when the build uses 2 GB
+(`REA_VM_BUILD_MEMORY=2G`); a full template needs more.
+
+- [ ] the interactive prompt offers `none/standard/full`; `none` creates no
+      `data/vm` template and installs no `dsh-rea-vm` package
+- [ ] choosing `standard` installs the QEMU packages, builds
+      `data/vm/base/rea-template.qcow2`, and leaves a read-only `.json`
+      metadata file
+- [ ] `profiles/web/node_modules/dsh-rea-vm/package.json` exists and
+      `cordis.patch.yml` has one balanced `dsh-rea` block with `template`,
+      `toolFamilies` and `memory`
+- [ ] `./scripts/rea-vm.sh doctor` reports the template; `status rea --json`
+      returns a JSON object (state `absent` before the first start)
+- [ ] clone the template manually with `./scripts/rea-vm.sh up rea-uat --base
+      rea-template --memory 2G --disk 40G --no-packages --wait`, then
+      `./scripts/rea-vm.sh exec rea-uat -- 'rea --version'`; destroy it with
+      `./scripts/rea-vm.sh destroy rea-uat --yes`
+- [ ] the template file is still present and unchanged after the clone is
+      destroyed; no build or verification VM is left running
+- [ ] after a DSH restart the VM is gone (cgroup lifetime) but the template and
+      the plugin remain; `rea_vm_start` can clone again
+- [ ] `sudo ./setup.sh doctor` reports `rea-vm` as healthy when enabled and
+      fails with the rebuild instruction when the template is removed
 
 ## 8. The restart the user reported
 
