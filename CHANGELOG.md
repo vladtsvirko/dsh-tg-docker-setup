@@ -8,11 +8,10 @@
   product part to `0.0.0`. The release adds a code-review page, the Session
   panel, Web remote pairing, MCP/CLI connectors, side conversations, and
   experimental IM plugins (Telegram/QQ/Feishu/Lark).
-- **Blocked on plugin releases.** The connector `0.25.1` and the Penpot plugin
-  `0.4.6`/`0.10.4` declare `>=0.1.0-rc.6 <0.3.0-0`; 0.3.0 is outside it. Both
-  need a release widening the peer range before this setup can ship. The
-  setup checks themselves pass (CLI, config catalog, cordis 4.2, deep
-  `--version`/`version-exemptions`).
+- **Plugins move with this release.** Connector `0.26.0` and Penpot `0.11.0`
+  widen their peer ranges to `<0.4.0-0`; both mount and compose on 0.3.0 in a
+  disposable VM, and their `minimum`s move with the pins. The setup checks
+  pass (CLI, config catalog, cordis 4.2, deep `--version`/`version-exemptions`).
 - Compatibility evidence: [Telegram connector](TG-CONNECTOR-INCOMPATIBILITIES.md),
   [Penpot plugin](PENPOT-PLUGIN-INCOMPATIBILITIES.md).
 

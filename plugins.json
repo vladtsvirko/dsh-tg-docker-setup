@@ -3,15 +3,15 @@
   "comment": "Plugin policy metadata. A suggested install resolves npm latest at install time; `spec` is the pinned fallback (also used when the registry is unreachable), `fallback` is the same release from GitHub, and `minimum` is the floor a boot enforces. Plugin versions are independent of VERSION.",
   "plugins": {
     "dsh-telegram-connector": {
-      "spec": "dsh-telegram-connector@0.25.1",
-      "fallback": "github:vladtsvirko/dsh-telegram-connector#v0.25.1",
-      "minimum": "0.25.1",
+      "spec": "dsh-telegram-connector@0.26.0",
+      "fallback": "github:vladtsvirko/dsh-telegram-connector#v0.26.0",
+      "minimum": "0.26.0",
       "repository": "vladtsvirko/dsh-telegram-connector"
     },
     "dsh-penpot-plugin": {
-      "spec": "dsh-penpot-plugin@0.4.6",
-      "fallback": "github:vladtsvirko/dsh-penpot-plugin#v0.4.6",
-      "minimum": "0.4.6",
+      "spec": "dsh-penpot-plugin@0.11.0",
+      "fallback": "github:vladtsvirko/dsh-penpot-plugin#v0.11.0",
+      "minimum": "0.11.0",
       "repository": "vladtsvirko/dsh-penpot-plugin"
     }
   }

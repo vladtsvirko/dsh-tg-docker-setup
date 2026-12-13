@@ -1,23 +1,18 @@
 # Penpot plugin — DSH 0.3.0-rc.1 compatibility
 
-Prepared by the nightly upstream watch for setup **0.3.0-rc.1-0.0.0**. Baseline: setup 0.2.2-rc.5-0.1.2 (DSH 0.2.2-rc.5); target DSH 0.3.0-rc.1. Penpot plugin checked: **0.4.6** (catalog) and **0.10.4** (npm latest).
+Prepared by the nightly upstream watch for setup **0.3.0-rc.1-0.0.0**. Baseline: setup 0.2.2-rc.5-0.1.2 (DSH 0.2.2-rc.5); target DSH 0.3.0-rc.1. Penpot plugin checked: **0.11.0** (catalog).
 
-**Verdict: blocked.** A hard contract check failed, so this integration cannot be assumed to load on the target.
+**Verdict: needs review.** No hard break was found, but the changes below have to be exercised on the new runtime before release.
 
 ## Checks
 
-| Version | Check | Result | Evidence |
-| --- | --- | --- | --- |
-| 0.4.6 | peer `@deepseek-ai/cordis` | pass | `^4.0.1` vs `4.2.0` — target declares ~4.2.0 |
-| 0.4.6 | peer `@deepseek-ai/dsh-tools` | **fail** | `>=0.1.0-rc.6 <0.3.0-0` vs `0.3.0-rc.1` |
-| 0.4.6 | client bundle | pass | `./lib/client.js`, `plugins.row.config` glue present |
-| 0.4.6 | bundle patch | pass | present |
-| 0.4.6 | imported runtime | review | 1 of 1 imported packages changed |
-| 0.10.4 | peer `@deepseek-ai/cordis` | pass | `^4.0.1` vs `4.2.0` — target declares ~4.2.0 |
-| 0.10.4 | peer `@deepseek-ai/dsh-tools` | **fail** | `>=0.1.0-rc.6 <0.3.0-0` vs `0.3.0-rc.1` |
-| 0.10.4 | client bundle | pass | `./lib/client.js`, `plugins.row.config` glue present |
-| 0.10.4 | bundle patch | pass | present |
-| 0.10.4 | imported runtime | review | 1 of 1 imported packages changed |
+| Check | Result | Evidence |
+| --- | --- | --- |
+| peer `@deepseek-ai/cordis` | pass | `^4.0.1` vs `4.2.0` — target declares ~4.2.0 |
+| peer `@deepseek-ai/dsh-tools` | pass | `>=0.1.0-rc.6 <0.4.0-0` vs `0.3.0-rc.1` |
+| client bundle | pass | `./lib/client.js`, `plugins.row.config` glue present |
+| bundle patch | pass | present |
+| imported runtime | review | 1 of 1 imported packages changed |
 
 ## DSH changes this integration loads
 
@@ -29,22 +24,20 @@ Prepared by the nightly upstream watch for setup **0.3.0-rc.1-0.0.0**. Baseline:
 
 ## Breaks
 
-- peer `@deepseek-ai/dsh-tools >=0.1.0-rc.6 <0.3.0-0` does not admit 0.3.0-rc.1
+None found by these checks.
 
 ## Needs review / UAT
 
-- **The peer range is the hard block.** `dsh-tools` caps DSH at `<0.3.0-0`;
-  a Penpot release must widen it to `<0.4.0-0` after UAT.
-- The API the plugin uses is still present: `defineTool` is re-exported from
-  `dsh-tools/schema`, `ToolsService.register(tool)` takes one argument (the
-  0.2.2 optional registration argument was removed), and `ToolDefinition`
+- **Peer range now admits 0.3.0 (Penpot 0.11.0).** VM UAT: installed 0.11.0
+  into a fresh DSH 0.3.0 profile; the `dsh-penpot` row composed and the service
+  stayed healthy with the API unconfigured.
+- `defineTool` is still exported from `dsh-tools/schema`,
+  `ctx.tools.register(tool)` keeps its one-argument form, and `ToolDefinition`
   keeps `parameters`, `output.schema` and `execute`. The dispatcher and
-  presentation changed; call `penpot_status`, `penpot_teams`, `penpot_file`
-  and one write tool.
-- The client plugin manager changed; open the plugin page, save
-  `apiUrl`/`token`, and run `penpot_status` from a fresh session.
-- Both catalog `0.4.6` and npm latest `0.10.4` were checked; neither admits
-  0.3.0.
+  presentation changed; call the tools against a live Penpot.
+- The client plugin manager changed; open the page, save `apiUrl`/`token`, and
+  run `penpot_status` from a fresh session.
+- Catalog and npm latest are both `0.11.0`; Penpot `2.18.6`.
 
 ## Setup-side findings
 
@@ -68,9 +61,8 @@ These are shared by both integrations: `setup.sh` installs the runtime and write
 
 ## Decisions
 
-- **Do not merge/tag this setup until a Penpot release widens the range.**
-  `0.10.4` is the latest and still caps at `<0.3.0-0`; the setup's `minimum`
-  should move only after that release exists.
+- **Ship Penpot 0.11.0 with this setup.** The VM mount is green; the remaining
+  UAT is a live Penpot RPC run.
 
 ## Before this can ship
 
@@ -80,4 +72,4 @@ These are shared by both integrations: `setup.sh` installs the runtime and write
 - [ ] Load this plugin on the new runtime and exercise its page or bot commands.
 - [ ] Only then tag the prepared version; tags are immutable.
 
-Generated 2026-12-13T00:00:41Z by `scripts/upstream-watch.mjs`. Static checks unless `--deep` ran; see `docs/UPSTREAM-WATCH.md`.
+Generated 2026-12-13T08:52:40Z by `scripts/upstream-watch.mjs`. Static checks unless `--deep` ran; see `docs/UPSTREAM-WATCH.md`.

@@ -272,8 +272,8 @@ Three artifacts, two release tracks:
 
 ```
 setup          0.3.0-rc.1-0.0.0      tag v0.3.0-rc.1-0.0.0
-connector      0.25.1                 tag v0.25.1
-penpot plugin  0.4.6                  tag v0.4.6
+connector      0.26.0                 tag v0.26.0
+penpot plugin  0.11.0                 tag v0.11.0
 ```
 
 **Setup.** The DSH part is the exact tested runtime. It is derived from

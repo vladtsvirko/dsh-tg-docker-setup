@@ -5,8 +5,8 @@ Three artifacts, two release tracks:
 | Artifact | Repository | Version | Released with |
 |---|---|---|---|
 | setup | `dsh-tg-docker-setup` | `0.3.0-rc.1-0.0.0` | DSH, as one tag |
-| connector | `dsh-telegram-connector` | `0.25.1` | its own tag |
-| Penpot plugin | `dsh-penpot-plugin` | `0.4.6` | its own tag |
+| connector | `dsh-telegram-connector` | `0.26.0` | its own tag |
+| Penpot plugin | `dsh-penpot-plugin` | `0.11.0` | its own tag |
 
 The setup is released as one unit with DSH. Each plugin is released on its own
 and pinned by the setup's `plugins.json`; plugin tags do not match the setup tag
@@ -56,15 +56,15 @@ Plain semver, one tag per plugin repository:
 {
   "plugins": {
     "dsh-telegram-connector": {
-      "spec": "dsh-telegram-connector@0.25.1",
-      "fallback": "github:vladtsvirko/dsh-telegram-connector#v0.25.1",
-      "minimum": "0.25.1",
+      "spec": "dsh-telegram-connector@0.26.0",
+      "fallback": "github:vladtsvirko/dsh-telegram-connector#v0.26.0",
+      "minimum": "0.26.0",
       "repository": "vladtsvirko/dsh-telegram-connector"
     },
     "dsh-penpot-plugin": {
-      "spec": "dsh-penpot-plugin@0.4.6",
-      "fallback": "github:vladtsvirko/dsh-penpot-plugin#v0.4.6",
-      "minimum": "0.4.6",
+      "spec": "dsh-penpot-plugin@0.11.0",
+      "fallback": "github:vladtsvirko/dsh-penpot-plugin#v0.11.0",
+      "minimum": "0.11.0",
       "repository": "vladtsvirko/dsh-penpot-plugin"
     }
   }

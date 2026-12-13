@@ -1,17 +1,17 @@
 # Telegram connector — DSH 0.3.0-rc.1 compatibility
 
-Prepared by the nightly upstream watch for setup **0.3.0-rc.1-0.0.0**. Baseline: setup 0.2.2-rc.5-0.1.2 (DSH 0.2.2-rc.5); target DSH 0.3.0-rc.1. Telegram connector checked: **0.25.1** (catalog).
+Prepared by the nightly upstream watch for setup **0.3.0-rc.1-0.0.0**. Baseline: setup 0.2.2-rc.5-0.1.2 (DSH 0.2.2-rc.5); target DSH 0.3.0-rc.1. Telegram connector checked: **0.26.0** (catalog).
 
-**Verdict: blocked.** A hard contract check failed, so this integration cannot be assumed to load on the target.
+**Verdict: needs review.** No hard break was found, but the changes below have to be exercised on the new runtime before release.
 
 ## Checks
 
 | Check | Result | Evidence |
 | --- | --- | --- |
 | peer `@deepseek-ai/cordis` | pass | `^4.0.1` vs `4.2.0` — target declares ~4.2.0 |
-| peer `@deepseek-ai/dsh-llm` | **fail** | `>=0.1.0-rc.6 <0.3.0-0` vs `0.3.0-rc.1` |
-| peer `@deepseek-ai/dsh-agent` | **fail** | `>=0.1.0-rc.6 <0.3.0-0` vs `0.3.0-rc.1` |
-| peer `@deepseek-ai/dsh-session` | **fail** | `>=0.1.0-rc.6 <0.3.0-0` vs `0.3.0-rc.1` |
+| peer `@deepseek-ai/dsh-llm` | pass | `>=0.1.0-rc.6 <0.4.0-0` vs `0.3.0-rc.1` |
+| peer `@deepseek-ai/dsh-agent` | pass | `>=0.1.0-rc.6 <0.4.0-0` vs `0.3.0-rc.1` |
+| peer `@deepseek-ai/dsh-session` | pass | `>=0.1.0-rc.6 <0.4.0-0` vs `0.3.0-rc.1` |
 | client bundle | pass | `./lib/client.js`, `plugins.row.config` glue present |
 | bundle patch | pass | present |
 | imported runtime | review | 3 of 3 imported packages changed |
@@ -28,30 +28,27 @@ Prepared by the nightly upstream watch for setup **0.3.0-rc.1-0.0.0**. Baseline:
 
 ## Breaks
 
-- peer `@deepseek-ai/dsh-llm >=0.1.0-rc.6 <0.3.0-0` does not admit 0.3.0-rc.1
-- peer `@deepseek-ai/dsh-agent >=0.1.0-rc.6 <0.3.0-0` does not admit 0.3.0-rc.1
-- peer `@deepseek-ai/dsh-session >=0.1.0-rc.6 <0.3.0-0` does not admit 0.3.0-rc.1
+None found by these checks.
 
 ## Needs review / UAT
 
-- **The peer range is the hard block.** The connector caps DSH at
-  `<0.3.0-0`; 0.3.0 is a new minor, so a connector release must widen the range
-  to `<0.4.0-0` and be tested before this setup can ship.
-- The code paths the connector uses are still present in 0.3.0:
-  `createUserMessage`, `SessionId`, `SessionEvent`, `session/event`,
-  `agents.create`/`resume`, `AgentHandle` and the live `agent.model`.
-  `CreateAgentOptions` gained `parentSource` and `createFromData`;
-  `dsh-session` moved the `Session` class to `./session.ts` (the root exports
-  its type) and removed `pluginRecord`/`SessionPreparation` (not used here).
-- `@deepseek-ai/dsh-llm` removed `assertUsableApiKey` (not used here) and kept
-  the message constructors; LLM failure codes changed — check a refused or
-  failed turn.
-- The plugin manager changed (43 files). Confirm `/plugins` still lists,
-  updates and rolls back bundles.
-- UAT: create and resume a Telegram session, `/model`, a Web UI model switch,
-  the plugin list, and a `present` delivery.
+- **Peer ranges now admit 0.3.0 (connector 0.26.0).** VM UAT: installed 0.26.0
+  into a fresh DSH 0.3.0 profile; the row composed and the connector loaded
+  (unconfigured, as expected without a token).
+- The code paths are unchanged and still present: `createUserMessage`,
+  `SessionId`, `SessionEvent`, `session/event`, `agents.create`/`resume`,
+  `AgentHandle` and the live `agent.model`. `CreateAgentOptions` gained
+  `parentSource`/`createFromData`; `dsh-session` moved the `Session` class to
+  `./session.ts` (type export at the root) and removed
+  `pluginRecord`/`SessionPreparation` (not used here); `dsh-llm` removed
+  `assertUsableApiKey` (not used) and kept the message constructors.
+- LLM failure codes changed; check a refused or failed turn.
+- The plugin manager changed (43 files); confirm `/plugins` list, update and
+  rollback.
 - The client plugin manager changed; click through the connector's config page
   and save the token once.
+- Remaining UAT: a real Telegram token, session create/resume, `/model`, a Web
+  UI model switch, and a `present` delivery.
 
 ## Setup-side findings
 
@@ -75,13 +72,9 @@ These are shared by both integrations: `setup.sh` installs the runtime and write
 
 ## Decisions
 
-- **Do not merge/tag this setup until both plugins ship.** The prepared
-  `0.3.0-rc.1-0.0.0` is a draft: connector `0.25.1` and Penpot `0.4.6`/
-  `0.10.4` reject 0.3.0 by peer range. Raise the setup's plugin `minimum`s only
-  after those releases exist.
-- **A built-in Telegram IM plugin now exists in 0.3.0** (experimental, with
-  QQ/Feishu/Lark). Decide whether the connector remains the product path or
-  the built-in is evaluated.
+- **Ship connector 0.26.0 with this setup.** The VM mount is green; the
+  remaining UAT needs a real bot. The new built-in Telegram IM plugin is a
+  product decision, not a blocker.
 
 ## Before this can ship
 
@@ -91,4 +84,4 @@ These are shared by both integrations: `setup.sh` installs the runtime and write
 - [ ] Load this plugin on the new runtime and exercise its page or bot commands.
 - [ ] Only then tag the prepared version; tags are immutable.
 
-Generated 2026-12-13T00:00:41Z by `scripts/upstream-watch.mjs`. Static checks unless `--deep` ran; see `docs/UPSTREAM-WATCH.md`.
+Generated 2026-12-13T08:52:40Z by `scripts/upstream-watch.mjs`. Static checks unless `--deep` ran; see `docs/UPSTREAM-WATCH.md`.

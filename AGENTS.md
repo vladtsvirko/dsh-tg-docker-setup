@@ -5,8 +5,8 @@ DSH; each plugin is released on its own and tracked by the setup's `plugins.json
 
 ```
 setup VERSION:  0.3.0-rc.1-0.0.0        tag v0.3.0-rc.1-0.0.0
-connector:      0.25.1                    tag v0.25.1
-penpot plugin:  0.4.6                     tag v0.4.6
+connector:      0.26.0                    tag v0.26.0
+penpot plugin:  0.11.0                     tag v0.11.0
 ```
 
 - The DSH part is the runtime the setup release installs. It is the prefix of
