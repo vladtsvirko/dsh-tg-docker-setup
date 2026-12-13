@@ -43,6 +43,7 @@ async function install(args, { env = {}, cwd = here } = {}) {
     const merged = { ...process.env }
     for (const key of [
       'DIR', 'SERVICE_USER', 'DESIGN', 'CONTAINERS', 'DSH_PLUGINS', 'DSH_DEVTOOLS', 'DSH_DESIGN_ENABLED',
+      'DSH_REA', 'REA_INSTALL', 'REA_VM_PROFILE', 'REA_VM_TEMPLATE',
       'PENPOT_ENABLED', 'PENPOT_API_URL', 'PENPOT_PLUGIN_REF', 'PENPOT_ACCESS_TOKEN',
       'DSH_SETUP_VERSION', 'DSH_PORT', 'DSH_BIND_IP', 'DSH_PUBLIC_URL',
       'DSH_PROVIDER', 'DSH_MODEL', 'DSH_RESOURCE_PERCENT', 'DSH_TELEGRAM_BOT_TOKEN',
@@ -75,6 +76,31 @@ test('the plan names the optional mobile toolchains', async () => {
     assert.match(out, /devtools:\s+iOS: Swift \+ xtool/)
     assert.match(out, /Android: JDK \+ SDK 36 \+ NDK/)
     assert.match(out, /devtools ios,android \(apt \+ downloads/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('the plan names the optional REA VM and its template build', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'install-rea-'))
+  try {
+    const { code, out } = await install(['--check', '--yes', '--dir', join(root, 'deploy')], {
+      env: { REA_INSTALL: 'full' },
+    })
+    assert.equal(code, 0)
+    assert.match(out, /rea:\s+full \(template rea-template will be built/)
+    assert.match(out, /REA VM \(qemu \+ template build/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('REA is off when the interactive choice is not supplied', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'install-rea-off-'))
+  try {
+    const { code, out } = await install(['--check', '--yes', '--dir', join(root, 'deploy')])
+    assert.equal(code, 0)
+    assert.match(out, /rea:\s+none/)
   } finally {
     await rm(root, { recursive: true, force: true })
   }

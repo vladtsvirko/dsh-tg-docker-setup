@@ -93,6 +93,16 @@ PENPOT_MIN="$(catalog_value dsh-penpot-plugin minimum || true)"
 PENPOT_FALLBACK="$(catalog_value dsh-penpot-plugin fallback || true)"
 PENPOT_PKG="dsh-penpot-plugin"
 
+# The REA component is setup-owned rather than a published plugin: its source
+# travels with the checkout, and the setup installs it from that directory.
+# It is enabled by the interactive installer (DSH_REA=1 in .env).
+REA_ENABLED="${DSH_REA:-0}"
+REA_TEMPLATE="${REA_VM_TEMPLATE:-rea-template}"
+REA_PROFILE="${REA_VM_PROFILE:-standard}"
+REA_TOOL_FAMILIES="${REA_VM_TOOL_FAMILIES:-artifact,android,apktool,flutter}"
+REA_PKG="dsh-rea-vm"
+REA_SRC="$SETUP_DIR/components/dsh-rea-vm"
+
 # --- model route ----------------------------------------------------------
 # opencode-go is the default here because it is what this deployment uses; the
 # DeepSeek platform route is one env change away.
@@ -726,6 +736,65 @@ install_skills() {
   install_skill_root "$SETUP_DIR/vendor/android-skills" "android skill"
 }
 
+install_rea() {
+  local source_version installed_version
+  [ "$REA_ENABLED" = 1 ] || return 0
+  [ -f "$REA_SRC/package.json" ] || {
+    warn "the REA VM component is missing from $SETUP_DIR; REA stays off"
+    return 1
+  }
+  source_version="$(node -p "require('$REA_SRC/package.json').version" 2>/dev/null || true)"
+  installed_version=""
+  if [ -f "$PROFILE_DIR/node_modules/$REA_PKG/package.json" ]; then
+    installed_version="$(node -p "require('$PROFILE_DIR/node_modules/$REA_PKG/package.json').version" 2>/dev/null || true)"
+  fi
+  if [ -n "$installed_version" ] && [ "$installed_version" = "$source_version" ]; then
+    return 0
+  fi
+
+  command -v pnpm >/dev/null 2>&1 ||
+    warn "pnpm is not on PATH — the REA VM plugin install may fail"
+  if [ -n "$installed_version" ]; then
+    log "refreshing the REA VM plugin ($installed_version -> $source_version)"
+    dsh plugin --profile web remove "$REA_PKG" >/dev/null 2>&1 || true
+    rm -rf "$PROFILE_DIR/node_modules/$REA_PKG"
+  fi
+  log "installing the REA VM plugin from $REA_SRC"
+  if ! dsh plugin --profile web add "file:$REA_SRC" >/tmp/rea-plugin-install.log 2>&1; then
+    warn "REA VM plugin install failed — see /tmp/rea-plugin-install.log; REA stays off"
+    return 1
+  fi
+  pin_dependency "$REA_PKG" "file:$REA_SRC"
+  log "REA VM plugin installed"
+}
+
+set_rea_patch() {
+  local mode="$1" block ghidra=false
+  block="$(mktemp)"
+  if [ "$mode" = on ]; then
+    [ "$REA_PROFILE" = full ] && ghidra=true
+    cat > "$block" <<BLOCK
+# >>> dsh-rea (managed by entrypoint.sh — edits here are overwritten)
+- id: dsh-rea-vm
+  config:
+    vmScript: /usr/local/bin/dsh-rea-vm
+    template: $REA_TEMPLATE
+    toolFamilies: $REA_TOOL_FAMILIES
+    ghidra: $ghidra
+# <<< dsh-rea
+BLOCK
+  elif [ "$mode" = off ]; then
+    cat > "$block" <<'BLOCK'
+# >>> dsh-rea (managed by entrypoint.sh — edits here are overwritten)
+- id: dsh-rea-vm
+  disabled: true
+# <<< dsh-rea
+BLOCK
+  fi
+  apply_managed_block dsh-rea "$block"
+  rm -f "$block"
+}
+
 prepare() {
   prepare_dirs
   setup_git_credentials
@@ -737,6 +806,22 @@ prepare() {
   log "model route: $PROVIDER/$MODEL"
   if [ -n "$KEY_ENV" ] && [ -z "$(printenv "$KEY_ENV" 2>/dev/null || true)" ]; then
     warn "$KEY_ENV is empty — the runtime will boot, but model calls will fail"
+  fi
+
+  # REA is a setup-owned Host plugin, not one of the UI-managed plugins, so it
+  # is installed here even when DSH_PLUGINS=ui.
+  if [ "$REA_ENABLED" = 1 ]; then
+    if install_rea; then
+      set_rea_patch on
+      log "rea: VM tools enabled (template $REA_TEMPLATE)"
+    else
+      set_rea_patch off
+    fi
+  elif [ -f "$PROFILE_DIR/node_modules/$REA_PKG/package.json" ]; then
+    set_rea_patch off
+    log "rea: VM tools disabled (package kept for a cheap re-enable)"
+  else
+    set_rea_patch none
   fi
 
   if [ "${DSH_PLUGINS:-setup}" = ui ]; then

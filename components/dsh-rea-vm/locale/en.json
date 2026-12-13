@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "REA VM",
+    "description": "Start and stop a fresh clone of the prepared REA reverse-engineering VM, and expose its tools only while it is running.",
+    "detail": "docs/DETAIL.md"
+  }
+}

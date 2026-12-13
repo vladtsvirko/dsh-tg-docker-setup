@@ -319,7 +319,7 @@ EOF
 CONFIG_KEYS="CONTAINERS DIR SERVICE_USER DSH_PORT DSH_BIND_IP DSH_PUBLIC_URL DSH_PROVIDER DSH_MODEL DSH_RESOURCE_PERCENT
 DSH_TELEGRAM_BOT_TOKEN ALLOWED_USER_IDS DSH_ADMIN_USER_ID DSH_UPDATER_TOKEN DESIGN DSH_PLUGINS DSH_DEVTOOLS DSH_DESIGN_PORT DSH_DESIGN_TLS_PORT PROVIDER_KEY
 PENPOT_ACCESS_TOKEN DSH_TELEGRAM_PUBLISHER_TOKENS GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_PROVIDER GIT_TOKEN GIT_HOST
-GIT_AUTH GIT_KEY GIT_KNOWN_HOSTS GIT_PROFILES_FILE"
+GIT_AUTH GIT_KEY GIT_KNOWN_HOSTS GIT_PROFILES_FILE REA_INSTALL REA_VM_PROFILE REA_VM_TEMPLATE"
 load_config() {
   local file="$1" line key value
   [ -f "$file" ] || die "no config file: $file"
@@ -337,6 +337,7 @@ load_config() {
       CONTAINERS) CONTAINERS_SET=1 ;;
       DSH_PLUGINS) PLUGINS="$value"; PLUGINS_SET=1 ;;
       DSH_DEVTOOLS) DEVTOOLS="$value"; DEVTOOLS_SET=1 ;;
+      REA_INSTALL) REA_SET=1 ;;
     esac
   done < "$file"
 }
@@ -827,6 +828,64 @@ provider_key_env() {
 # opt-in, and a setup update never replaces them.
 DEVTOOLS_ROOT="${DSH_DEVTOOLS_ROOT:-/opt/dsh-devtools}"
 
+# --- optional REA VM -------------------------------------------------------
+# REA is not a host toolchain: the setup builds an immutable VM template and
+# installs a small Host plugin that clones it on demand. The option is chosen
+# by the interactive installer; REA_INSTALL/DSH_REA are the internal
+# non-interactive form, not a documented --flag.
+REA_INSTALL="${REA_INSTALL:-}"
+REA_VM_PROFILE_ENV="${REA_VM_PROFILE:-}"
+REA_VM_TEMPLATE_ENV="${REA_VM_TEMPLATE:-}"
+REA_VM_PROFILE="${REA_VM_PROFILE_ENV:-standard}"
+REA_VM_TEMPLATE="${REA_VM_TEMPLATE_ENV:-rea-template}"
+REA_VM_TOOL_FAMILIES="${REA_VM_TOOL_FAMILIES:-}"
+REA_SET="${REA_SET:-0}"
+[ -n "$REA_INSTALL" ] && REA_SET=1
+REA_REQUESTED=0
+
+rea_normalize() {
+  local raw="${1:-none}" value
+  value="$(printf '%s' "$raw" | tr '[:upper:]' '[:lower:]')"
+  case "$value" in
+    ""|0|no|none|off|false) printf 'no' ;;
+    1|yes|standard|on|true) printf 'yes' ;;
+    full|all) printf 'full' ;;
+    *) die "unknown REA VM choice: $raw (choose none, standard or full)" ;;
+  esac
+}
+
+rea_enabled() { [ "$REA_INSTALL" = yes ] || [ "$REA_INSTALL" = full ]; }
+
+rea_profile_for() {
+  case "$REA_INSTALL" in
+    full) printf 'full' ;;
+    yes) printf 'standard' ;;
+    *) printf 'standard' ;;
+  esac
+}
+
+rea_template_profile() {
+  local meta="$1/data/vm/base/$2.json"
+  [ -f "$meta" ] || return 1
+  node -e 'try { const v=require(process.argv[1]).profile; if (v) process.stdout.write(String(v)) } catch {}' "$meta" 2>/dev/null
+}
+
+rea_status_summary() {
+  local profile ready_profile
+  if ! rea_enabled; then printf 'none (optional: REA reverse-engineering VM)'; return 0; fi
+  profile="$(rea_profile_for)"
+  if [ -f "$DIR/data/vm/base/$REA_VM_TEMPLATE.qcow2" ]; then
+    ready_profile="$(rea_template_profile "$DIR" "$REA_VM_TEMPLATE" || true)"
+    if [ "$ready_profile" = "$profile" ]; then
+      printf '%s (template %s, ready)' "$profile" "$REA_VM_TEMPLATE"
+    else
+      printf '%s (template %s will be rebuilt)' "$profile" "$REA_VM_TEMPLATE"
+    fi
+  else
+    printf '%s (template %s will be built during install)' "$profile" "$REA_VM_TEMPLATE"
+  fi
+}
+
 devtools_normalize() {
   local raw="${1:-}" out="" part ios=0 android=0
   local -a parts
@@ -1014,6 +1073,20 @@ read_existing_env() {
     fi
     if [ -n "$value" ]; then printf -v "$key" '%s' "$value"; fi
   done
+  # The REA choice is structural like DESIGN: a deployed answer wins unless the
+  # operator explicitly supplied REA_INSTALL in the environment or --config.
+  if [ -r "$DIR/.env" ]; then
+    if [ "$REA_SET" = 0 ]; then
+      case "$(sed -n 's/^DSH_REA=//p' "$DIR/.env" | tail -1)" in
+        1|yes|true|on) REA_INSTALL=yes ;;
+        0|no|false|off|"") : ;;
+      esac
+    fi
+    [ -n "$REA_VM_PROFILE_ENV" ] || REA_VM_PROFILE="$(sed -n 's/^REA_VM_PROFILE=//p' "$DIR/.env" | tail -1)"
+    [ -n "$REA_VM_TEMPLATE_ENV" ] || REA_VM_TEMPLATE="$(sed -n 's/^REA_VM_TEMPLATE=//p' "$DIR/.env" | tail -1)"
+    [ -n "$REA_VM_PROFILE" ] || REA_VM_PROFILE=standard
+    [ -n "$REA_VM_TEMPLATE" ] || REA_VM_TEMPLATE=rea-template
+  fi
   provider="${DSH_PROVIDER:-}"
   [ -n "$provider" ] || provider="$(sed -n 's/^DSH_PROVIDER=//p' "$DIR/.env" | tail -1)"
   [ -n "$provider" ] || provider=opencode-go
@@ -1046,7 +1119,7 @@ uninstall_run() {
       run rm -f /etc/systemd/system/dsh.service /etc/systemd/system/dsh-updater.service
       run systemctl daemon-reload
     local launcher
-    for launcher in dsh-entrypoint dsh-supervisor dsh-healthcheck dsh-updater.mjs penpot; do
+    for launcher in dsh-entrypoint dsh-supervisor dsh-healthcheck dsh-updater.mjs dsh-rea-vm penpot; do
       [ -L "/usr/local/bin/$launcher" ] && run rm -f "/usr/local/bin/$launcher"
     done
     if [ "$PURGE" = 1 ]; then
@@ -1797,6 +1870,18 @@ status() {
 ' "web" "$(web_label)"
   printf '%-22s %s
 ' "devtools" "$(devtools_status_summary)"
+  if [ "$(env_get DSH_REA)" = 1 ]; then
+    if [ -f "$DIR/data/vm/base/$(env_get REA_VM_TEMPLATE).qcow2" ]; then
+      printf '%-22s %s
+' "rea vm" "template $(env_get REA_VM_TEMPLATE) ready ($(env_get REA_VM_PROFILE))"
+    else
+      printf '%-22s %s
+' "rea vm" "enabled but template $(env_get REA_VM_TEMPLATE) is missing"
+    fi
+  else
+    printf '%-22s %s
+' "rea vm" "none"
+  fi
   printf '%-22s %s
 ' "telegram adapter" "$(
     node -p "require('$NATIVE_DATA/home/profiles/web/node_modules/dsh-telegram-connector/package.json').version" 2>/dev/null || echo 'not installed'
@@ -2706,6 +2791,18 @@ if [ "$DEVTOOLS_SET" = 0 ] && [ ! -f "$DIR/.env" ] && can_ask; then
   DEVTOOLS_REQUESTED=1
 fi
 
+# REA is a VM, not a host compiler. Ask once on a fresh install; an existing
+# deployment keeps its answer and can change it in Customize. There is no
+# --rea flag: the interactive choice is the supported path.
+if [ "$REA_SET" = 0 ] && [ ! -f "$DIR/.env" ] && can_ask; then
+  printf 'Optional REA reverse-engineering VM: a prepared template is cloned for each session.\n' >&2
+  printf '  none      no VM and no extra disk use\n' >&2
+  printf '  standard  REA + JADX + apktool (+ Chromium when available); APK/JS/static analysis\n' >&2
+  printf '  full      also Ghidra + JDK 25 for native binaries (several GB more)\n' >&2
+  ask REA_INSTALL "Install REA VM (none/standard/full)" none
+  REA_SET=1
+fi
+
 # Defaults for everything the quick path did not ask. They are what the plan
 # prints; Customize replaces them one by one.
 [ -n "$DSH_PORT" ] || DSH_PORT=4310
@@ -2726,6 +2823,9 @@ if [ "$DESIGN" = penpot ]; then
 fi
 [ -n "$DEVTOOLS" ] || DEVTOOLS=none
 DEVTOOLS="$(devtools_normalize "$DEVTOOLS")"
+REA_INSTALL="$(rea_normalize "$REA_INSTALL")"
+if [ "$REA_INSTALL" != no ] && [ "$REA_VM_PROFILE" = full ]; then REA_INSTALL=full; fi
+REA_VM_PROFILE="$(rea_profile_for)"
 case "$DSH_RESOURCE_PERCENT" in
   unlimited|Unlimited|none|None) DSH_RESOURCE_PERCENT=0 ;;
 esac
@@ -2788,6 +2888,9 @@ compute_deps_plan() {
   if [ "${DEVTOOLS:-none}" != none ]; then
     DEPS_PLAN="$DEPS_PLAN · devtools $DEVTOOLS (apt + downloads, several GB)"
   fi
+  if rea_enabled; then
+    DEPS_PLAN="$DEPS_PLAN · REA VM (qemu + template build, several GB)"
+  fi
 }
 
 warn_exposure() {
@@ -2821,6 +2924,7 @@ print_plan() {
     printf '    penpot:    none (optional stack; DSH runs without it)\n'
   fi
   printf '    devtools:  %s\n' "$(devtools_plan_summary)"
+  printf '    rea:       %s\n' "$(rea_status_summary)"
   printf '    containers: %s\n' "$(if [ "$CONTAINERS" = podman ]; then printf 'podman (rootless)'; else printf 'none'; fi)"
   printf '    plugins:   %s\n' "$(if [ "$PLUGINS" = ui ]; then printf 'UI-managed (install and configure from the Plugins page)'; else printf 'suggested, latest at install (Telegram when a token is set; Penpot when enabled)'; fi)"
   printf '    user:      %s\n' "$SERVICE_USER"
@@ -2937,6 +3041,16 @@ if [ "$CUSTOMIZE" = 1 ]; then
   ask DEVTOOLS "Mobile toolchains (none/ios/android/all)" "$DEVTOOLS"
   DEVTOOLS="$(devtools_normalize "$DEVTOOLS")"
   [ "$DEVTOOLS" = "$old_devtools" ] || DEVTOOLS_REQUESTED=1
+  old_rea="$REA_INSTALL"
+  case "$REA_INSTALL" in
+    full) rea_default=full ;;
+    yes) rea_default=standard ;;
+    *) rea_default=none ;;
+  esac
+  ask REA_INSTALL "REA reverse-engineering VM (none/standard/full)" "$rea_default"
+  REA_INSTALL="$(rea_normalize "$REA_INSTALL")"
+  [ "$REA_INSTALL" = no ] || REA_VM_PROFILE="$(rea_profile_for)"
+  [ "$REA_INSTALL" = "$old_rea" ] || REA_REQUESTED=1
   ask DSH_RESOURCE_PERCENT "CPU/RAM limit for the runtime, percent of this machine (0 = unlimited)" 30
   case "$DSH_RESOURCE_PERCENT" in
     unlimited|Unlimited|none|None) DSH_RESOURCE_PERCENT=0 ;;
@@ -3207,6 +3321,20 @@ write_env() {
     set_env PENPOT_ENABLED 0 "$file"
   fi
   devtools_env_write "$file" "$DEVTOOLS"
+  if rea_enabled; then
+    set_env DSH_REA 1 "$file"
+    set_env REA_VM_PROFILE "$REA_VM_PROFILE" "$file"
+    set_env REA_VM_TEMPLATE "$REA_VM_TEMPLATE" "$file"
+    if [ "$REA_VM_PROFILE" = full ]; then
+      set_env REA_VM_TOOL_FAMILIES "${REA_VM_TOOL_FAMILIES:-artifact,android,apktool,flutter,native,session}" "$file"
+    else
+      set_env REA_VM_TOOL_FAMILIES "${REA_VM_TOOL_FAMILIES:-artifact,android,apktool,flutter}" "$file"
+    fi
+  else
+    set_env DSH_REA 0 "$file"
+    set_env REA_VM_PROFILE "$REA_VM_PROFILE" "$file"
+    set_env REA_VM_TEMPLATE "$REA_VM_TEMPLATE" "$file"
+  fi
   set_env DSH_UPDATER_URL "$UPDATER_URL" "$file"
   chmod 600 "$file"
   sync_stored_credential "$file"
@@ -3515,11 +3643,62 @@ link_bins() {
   # The entrypoint runs this by absolute path. Without the link a native install
   # boots with no git credentials at all (and warns once per start).
   run ln -sf "$DIR/git-credentials.mjs" /usr/local/bin/dsh-git-credentials.mjs
+  if [ -x "$DIR/scripts/rea-vm.sh" ]; then
+    run ln -sf "$DIR/scripts/rea-vm.sh" /usr/local/bin/dsh-rea-vm
+  fi
   # The CLI is invoked as `penpot`, so the target must be executable; a checkout
   # that lost the mode (or an old tag that never had it) would link a file the
   # shell refuses to run.
   run chmod 0755 "$DIR/design/penpot.mjs"
   run ln -sf "$DIR/design/penpot.mjs" /usr/local/bin/penpot
+}
+
+# Build or reuse the immutable REA template. The setup owns the host packages
+# and the one-time build; the runtime only clones the result.
+ensure_rea_host() {
+  local profile existing_profile template base
+  profile="$(rea_profile_for)"
+  base="$DIR/data/vm/base/$REA_VM_TEMPLATE.qcow2"
+  existing_profile="$(rea_template_profile "$DIR" "$REA_VM_TEMPLATE" || true)"
+
+  if [ -f "$base" ] && [ "$existing_profile" = "$profile" ]; then
+    log "REA VM template ready: $REA_VM_TEMPLATE ($profile)"
+    return 0
+  fi
+
+  log "installing the VM host packages for REA"
+  if ! command -v qemu-system-x86_64 >/dev/null 2>&1 && [ "$DEPS" = 0 ]; then
+    warn "qemu is missing and --no-deps was given — REA VM stays off"
+    REA_INSTALL=no
+    return 0
+  fi
+  if ! command -v qemu-system-x86_64 >/dev/null 2>&1 \
+     || ! command -v qemu-img >/dev/null 2>&1 \
+     || ! command -v cloud-localds >/dev/null 2>&1; then
+    if ! apt_install qemu-system-x86 qemu-utils cloud-image-utils; then
+      warn "could not install the QEMU host packages — REA VM stays off"
+      REA_INSTALL=no
+      return 0
+    fi
+  fi
+  usermod -aG kvm "$SERVICE_USER" 2>/dev/null \
+    || warn "could not add $SERVICE_USER to the kvm group; cloning may use slow TCG"
+  run mkdir -p "$DIR/data/vm"
+  run chown -R "$SERVICE_USER:$SERVICE_USER" "$DIR/data/vm"
+
+  log "building the REA VM template ($profile); this can take several minutes"
+  local force=""
+  [ -f "$base" ] && force="--force"
+  if bash "$SRC_DIR/scripts/rea-vm-prepare.sh" \
+      --template "$REA_VM_TEMPLATE" --profile "$profile" \
+      --root "$DIR/data/vm" --service-user "$SERVICE_USER" \
+      $force; then
+    log "REA VM template installed: $base"
+  else
+    warn "REA VM template build failed — REA stays off; DSH is unaffected"
+    warn "retry with: sudo $DIR/setup.sh (choose the REA option again)"
+    REA_INSTALL=no
+  fi
 }
 
 native_apply() {
@@ -3572,6 +3751,12 @@ native_apply() {
     warn "could not check out $REF in $DIR; staying on the current HEAD"
 
   link_bins
+
+  # The REA template is built once and only cloned afterwards. This is an
+  # optional component: a failed build disables REA but never blocks DSH.
+  if rea_enabled; then
+    ensure_rea_host
+  fi
 
   if ! command -v dsh >/dev/null 2>&1 || \
      [ "$(dsh --version 2>/dev/null | tr -d 'v[:space:]')" != "$DSH_VERSION" ]; then

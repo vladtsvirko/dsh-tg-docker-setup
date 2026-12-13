@@ -273,6 +273,26 @@ test('DSH_PLUGINS=ui leaves plugin installation to the Plugins page', async () =
   }
 })
 
+test('DSH_REA installs the local VM plugin and writes the managed row', async () => {
+  const parts = await deployment()
+  try {
+    await cp(join(here, 'components', 'dsh-rea-vm'), join(parts.setup, 'components', 'dsh-rea-vm'), { recursive: true })
+    const { stdout } = await run(parts, ['init'], {
+      DSH_REA: '1',
+      DSH_VM_TEMPLATE: 'rea-template',
+      DSH_VM_TOOL_FAMILIES: 'artifact,android',
+    })
+    assert.match(stdout, /REA VM plugin installed/)
+    assert.equal(await installed(parts.home, 'dsh-rea-vm'), '0.0.0')
+    const patch = await readFile(join(parts.home, 'profiles', 'web', 'cordis.patch.yml'), 'utf8')
+    assert.match(patch, /id: dsh-rea-vm/)
+    assert.match(patch, /toolFamilies: artifact,android/)
+    assert.match(patch, /template: rea-template/)
+  } finally {
+    await rm(parts.root, { recursive: true, force: true })
+  }
+})
+
 test('a connector at or above the minimum is left alone', async () => {
   const parts = await deployment()
   try {
