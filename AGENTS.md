@@ -63,6 +63,13 @@ The connector and Penpot plugin have their own `AGENTS.md` and release
 checklists. Publish them first when the setup's `spec` changes; a plugin release
 alone is picked up by `/system update connector` and `/system update penpot`.
 
+The optional REA VM is a **setup-owned component**, not a fourth plugin release:
+its source lives in `components/dsh-rea-vm/`, its launcher in
+`scripts/rea-vm.sh`, and its built template under `data/vm` (never in git).
+Bump `components/dsh-rea-vm/package.json` when its code changes; the entrypoint
+reinstalls the local package on the next boot. The template is rebuilt by the
+interactive installer or `scripts/rea-vm-prepare.sh`, not by a plugin publish.
+
 `/system update setup` is the normal no-SSH path: it drains agents, then the
 `updater` service runs `setup.sh update --to <target>`, which checks out,
 installs and restarts the service, and rolls back on a failed health gate. The

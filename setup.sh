@@ -3853,9 +3853,10 @@ if [ "$DEVTOOLS" != none ]; then
     printf '    xtool:   finish once as %s: sudo -u %s -H env HOME=%s xtool setup\n' "$SERVICE_USER" "$SERVICE_USER" "$DATA_HOME"
   fi
 fi
-if [ "$(env_get DSH_REA)" = 1 ]; then
+if [ "$(sed -n 's/^DSH_REA=//p' "$DIR/.env" 2>/dev/null | tail -1)" = 1 ]; then
   printf '    rea:     VM tools enabled; template %s (%s), start with the REA VM tool\n' \
-    "$(env_get REA_VM_TEMPLATE)" "$(env_get REA_VM_PROFILE)"
+    "$(sed -n 's/^REA_VM_TEMPLATE=//p' "$DIR/.env" 2>/dev/null | tail -1)" \
+    "$(sed -n 's/^REA_VM_PROFILE=//p' "$DIR/.env" 2>/dev/null | tail -1)"
 fi
 printf '    logs:    journalctl -u dsh.service -f\n'
 if [ -z "$(grep -E '^(OPENCODE_GO_API_KEY|DEEPSEEK_API_KEY)=.+' "$DIR/.env" 2>/dev/null || true)" ]; then
