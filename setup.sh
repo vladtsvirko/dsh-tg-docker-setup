@@ -3688,8 +3688,10 @@ ensure_rea_host() {
 
   log "building the REA VM template ($profile); this can take several minutes"
   local force=""
+  local build_memory="2G"
+  [ "$profile" = full ] && build_memory="4G"
   [ -f "$base" ] && force="--force"
-  if bash "$SRC_DIR/scripts/rea-vm-prepare.sh" \
+  if REA_VM_BUILD_MEMORY="$build_memory" bash "$SRC_DIR/scripts/rea-vm-prepare.sh" \
       --template "$REA_VM_TEMPLATE" --profile "$profile" \
       --root "$DIR/data/vm" --service-user "$SERVICE_USER" \
       $force; then

@@ -69,6 +69,8 @@ log "preparing the Debian base image"
 "$VM" init --name debian-13
 
 log "starting disposable build VM ($PROFILE)"
+"$VM" destroy "$BUILD_NAME" --yes >/dev/null 2>&1 || true
+"$VM" destroy "$VERIFY_NAME" --yes >/dev/null 2>&1 || true
 "$VM" up "$BUILD_NAME" --base debian-13 --memory "$MEMORY" --cpus "$CPUS" \
   --disk "$DISK" --no-packages --wait --timeout 600
 
