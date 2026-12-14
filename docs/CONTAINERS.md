@@ -119,6 +119,19 @@ Disable / Port); `setup.sh components enable|disable|configure design …` is th
 host equivalent. Neither restarts DSH; the Penpot tools load on the next
 runtime start.
 
+Enabling the stack installs and enables `penpot.service`, a rootful oneshot
+unit that runs `podman-compose -f compose.yaml up -d` in `design/` at boot.
+`setup.sh components disable` removes the unit and stops the stack; the data in
+`design/data` stays. `setup.sh uninstall` removes it too. Inspect it with:
+
+```sh
+systemctl status penpot.service
+journalctl -u penpot.service -n 60
+```
+
+The image is not rebuilt by the unit: `up -d` starts the existing compose
+services, and a missing image pull happens there when the host has network.
+
 ## Why not Docker
 
 The Docker socket is root-equivalent: any process that can reach it can ask

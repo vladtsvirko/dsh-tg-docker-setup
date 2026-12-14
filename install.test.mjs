@@ -13,7 +13,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { copyFile, cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -505,6 +505,66 @@ test('components enable works standalone, with no DSH deployment', async () => {
     assert.match(stdout, /standalone; no DSH deployment/)
     assert.doesNotMatch(log, /systemctl restart dsh/)
     await assert.rejects(stat(join(dir, '.env')), 'standalone design must not create a DSH .env')
+  } finally {
+    await rm(outer, { recursive: true, force: true })
+  }
+})
+
+test('components enable installs the Penpot boot unit and disable removes it', async () => {
+  const outer = await mkdtemp(join(tmpdir(), 'component-boot-'))
+  const dir = join(outer, 'repo')
+  const bins = join(outer, 'bin')
+  const units = join(outer, 'units')
+  const calls = join(outer, 'calls.log')
+  await mkdir(dir, { recursive: true })
+  if (!(await canExec(outer))) {
+    await rm(outer, { recursive: true, force: true })
+    return
+  }
+  try {
+    await cp(join(here, 'setup.sh'), join(dir, 'setup.sh'))
+    await cp(join(here, 'components.json'), join(dir, 'components.json'))
+    await cp(join(here, 'plugins.json'), join(dir, 'plugins.json'))
+    await mkdir(join(dir, 'design'), { recursive: true })
+    await mkdir(join(dir, 'scripts'), { recursive: true })
+    await cp(join(here, 'design', '.env.example'), join(dir, 'design', '.env.example'))
+    await writeFile(join(dir, 'design', 'compose.yaml'), 'services: {}\n')
+    await copyFile(join(here, 'scripts', 'host-units.sh'), join(dir, 'scripts', 'host-units.sh'))
+    await chmod(join(dir, 'scripts', 'host-units.sh'), 0o755)
+    await writeFile(join(dir, 'VERSION'), '0.3.0-rc.1-0.2.2\n')
+    await writeFile(join(dir, '.env'), 'DSH_BIND_IP=127.0.0.1\n')
+
+    await mkdir(bins, { recursive: true })
+    await stub(bins, 'podman-compose', `echo "podman-compose $*" >> ${calls}; exit 0`)
+    await stub(bins, 'curl', 'printf 200')
+    await stub(bins, 'systemctl', `echo "systemctl $*" >> ${calls}; exit 0`)
+
+    const env = {
+      ...process.env,
+      PATH: `${bins}:${process.env.PATH}`,
+      DSH_SYSTEMD_UNIT_DIR: units,
+    }
+    await exec('bash', [join(dir, 'setup.sh'), 'components', 'enable', 'design', '8091'], {
+      cwd: dir,
+      env,
+      timeout: 30000,
+    })
+    const unit = await readFile(join(units, 'penpot.service'), 'utf8')
+    assert.ok(unit.includes(`WorkingDirectory=${dir}/design`))
+    const enableLog = await readFile(calls, 'utf8')
+    assert.match(enableLog, /systemctl enable penpot\.service/)
+    assert.match(enableLog, /systemctl start penpot\.service/)
+    assert.doesNotMatch(enableLog, /systemctl restart dsh/)
+
+    await exec('bash', [join(dir, 'setup.sh'), 'components', 'disable', 'design'], {
+      cwd: dir,
+      env,
+      timeout: 30000,
+    })
+    await assert.rejects(stat(join(units, 'penpot.service')))
+    const disableLog = await readFile(calls, 'utf8')
+    assert.match(disableLog, /systemctl disable --now penpot\.service/)
+    assert.match(disableLog, /podman-compose -f compose\.yaml down/)
   } finally {
     await rm(outer, { recursive: true, force: true })
   }

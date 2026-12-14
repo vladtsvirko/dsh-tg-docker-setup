@@ -81,6 +81,8 @@ MODE=native
 # for a deployment whose unit was removed. A caller may pass SERVICE_USER
 # explicitly (setup.sh does); an empty value falls through to these two.
 UNIT_FILE="${DSH_UNIT_FILE:-/etc/systemd/system/dsh.service}"
+UNIT_DIR="${DSH_SYSTEMD_UNIT_DIR:-$(dirname "$UNIT_FILE")}"
+NEEDRESTART_CONF_DIR="${DSH_NEEDRESTART_CONF_DIR:-/etc/needrestart/conf.d}"
 if [ -z "${SERVICE_USER:-}" ] && [ -r "$UNIT_FILE" ]; then
   SERVICE_USER="$(sed -n 's/^User=//p' "$UNIT_FILE" | head -1)"
 fi
@@ -391,6 +393,84 @@ check_service() {
   fi
 }
 
+# The units a reboot needs are setup-owned files, not part of the running
+# process. A release can add them to an existing host through this check:
+# setup.sh update runs scripts/repair.sh --fix after checking out the new tag,
+# so the new repair.sh installs the fragments even when the old setup.sh did
+# not know about them.
+check_boot_units() {
+  local helper="$DIR/scripts/host-units.sh"
+  if [ ! -x "$helper" ]; then
+    warns boot-units "scripts/host-units.sh is missing — boot units were not checked"
+    return
+  fi
+
+  local dropin="${UNIT_FILE}.d/10-runtime-dir.conf"
+  if [ -f "$dropin" ] && grep -qx "Requires=user-runtime-dir@$RUNTIME_UID.service" "$dropin"; then
+    ok boot-dsh "dsh.service waits for /run/user/$RUNTIME_UID"
+  elif [ "$FIX" = 1 ] && [ "$(id -u)" = 0 ]; then
+    if bash "$helper" dsh-runtime-dir "$SERVICE_USER" --unit-dir "$UNIT_DIR" >/dev/null 2>&1; then
+      systemctl daemon-reload 2>/dev/null || true
+      fixed boot-dsh "installed the dsh.service runtime-directory drop-in"
+    else
+      warns boot-dsh "could not install the dsh.service runtime-directory drop-in"
+    fi
+  else
+    warns boot-dsh "dsh.service has no /run/user/$RUNTIME_UID ordering drop-in — rerun with --fix as root"
+  fi
+
+  if [ -d /etc/needrestart ] || [ -n "${DSH_NEEDRESTART_CONF_DIR:-}" ]; then
+    local nr="$NEEDRESTART_CONF_DIR/10-dsh.conf"
+    if [ -f "$nr" ] && grep -q 'dsh-updater' "$nr"; then
+      ok boot-needrestart "dsh.service, dsh-updater.service and penpot.service are excluded from needrestart"
+    elif [ "$FIX" = 1 ] && [ "$(id -u)" = 0 ]; then
+      if bash "$helper" needrestart-dsh --conf-dir "$NEEDRESTART_CONF_DIR" >/dev/null 2>&1; then
+        fixed boot-needrestart "excluded the setup's units from needrestart auto-restarts"
+      else
+        warns boot-needrestart "could not write $nr"
+      fi
+    else
+      warns boot-needrestart "needrestart may restart DSH on library upgrades — rerun with --fix as root"
+    fi
+  fi
+
+  local design_enabled
+  design_enabled="$(env_last DSH_DESIGN_ENABLED 2>/dev/null || true)"
+  [ "$design_enabled" = 1 ] || design_enabled="$(env_last PENPOT_ENABLED 2>/dev/null || true)"
+  [ "$design_enabled" = 1 ] || return 0
+
+  local design="$DIR/design" unit="$UNIT_DIR/penpot.service"
+  if [ -f "$unit" ] && grep -qxF "WorkingDirectory=$design" "$unit"; then
+    if ! command -v systemctl >/dev/null 2>&1; then
+      ok boot-penpot "penpot.service is installed"
+    elif systemctl is-enabled --quiet penpot.service 2>/dev/null; then
+      ok boot-penpot "penpot.service is installed and enabled"
+    elif [ "$FIX" = 1 ] && [ "$(id -u)" = 0 ]; then
+      systemctl daemon-reload 2>/dev/null || true
+      if systemctl enable penpot.service >/dev/null 2>&1; then
+        fixed boot-penpot "enabled penpot.service"
+      else
+        fails boot-penpot "penpot.service is installed but could not be enabled"
+      fi
+    else
+      fails boot-penpot "penpot.service is installed but not enabled — Penpot will not start after reboot; rerun with --fix as root"
+    fi
+  elif [ "$FIX" = 1 ] && [ "$(id -u)" = 0 ] && [ -f "$design/compose.yaml" ]; then
+    if bash "$helper" penpot-unit "$design" --unit-dir "$UNIT_DIR" >/dev/null 2>&1; then
+      systemctl daemon-reload 2>/dev/null || true
+      if systemctl enable penpot.service >/dev/null 2>&1; then
+        fixed boot-penpot "installed and enabled penpot.service for the boot start"
+      else
+        fails boot-penpot "wrote penpot.service but could not enable it"
+      fi
+    else
+      fails boot-penpot "could not write penpot.service — install podman-compose or rerun setup.sh penpot enable"
+    fi
+  else
+    fails boot-penpot "Penpot is enabled but has no boot unit — it will not start after reboot; rerun with --fix as root"
+  fi
+}
+
 check_web() {
   local port bind
   port="$(env_last DSH_PORT)"; port="${port:-4310}"
@@ -543,6 +623,7 @@ main() {
   check_instance
   check_version
   check_service
+  check_boot_units
   check_web
   check_design_assets
   check_design_tls

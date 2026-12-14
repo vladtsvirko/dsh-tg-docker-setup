@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0-rc.1-0.2.2
+
+### Fixed
+
+- **Setup-owned services now survive a reboot without manual host edits.**
+  `setup.sh` installs a `dsh.service` drop-in that orders the runtime after
+  `user-runtime-dir@<uid>.service` and `user@<uid>.service`, so it cannot race
+  the lingering user's `/run/user/<uid>`, and installs
+  `/etc/needrestart/conf.d/10-dsh.conf` so unattended library upgrades do not
+  restart `dsh.service`, `dsh-updater.service` or the Penpot boot unit outside
+  the updater.
+- **The optional Penpot stack returns after a reboot.** Enabling it installs
+  and enables `penpot.service`, which runs `podman-compose up -d` as root at
+  boot; disabling it and uninstalling the setup remove the unit. Data stays in
+  `<dir>/design/data`. The templates live in `scripts/host-units.sh`, and
+  `scripts/repair.sh --fix` — run by install and by update — applies them to
+  existing deployments, so an update from 0.2.1 gets the fragments without a
+  manual `setup.sh --yes`.
+
 ## 0.3.0-rc.1-0.2.1
 
 ### Fixed

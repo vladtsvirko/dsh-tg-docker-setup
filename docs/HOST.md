@@ -11,10 +11,26 @@ isolation it does and does not give, and the update authority.
 |---|---|---|
 | `dsh.service` | `dsh` (the service user) | `entrypoint.sh serve` → `supervisor.mjs` → `dsh` |
 | `dsh-updater.service` | `root` | `updater.mjs` on `127.0.0.1:8787`, bearer token; runs `setup.sh update --to` |
+| `penpot.service` | `root` | optional: `podman-compose up -d` for the Penpot stack at boot |
 
 The runtime is unprivileged. The updater is root because restarting
 `dsh.service` requires it — that is the only reason. The updater has no
 published port: only the loopback interface, only with the token from `.env`.
+
+Two setup-owned fragments keep the boot path predictable:
+
+- `/etc/systemd/system/dsh.service.d/10-runtime-dir.conf` orders `dsh.service`
+  after `user-runtime-dir@<uid>.service` and `user@<uid>.service`, so
+  `ReadWritePaths=/run/user/<uid>` and the rootless Podman user manager are
+  ready before the runtime starts.
+- `/etc/needrestart/conf.d/10-dsh.conf` excludes `dsh.service`,
+  `dsh-updater.service` and `penpot.service` from needrestart's automatic
+  library-upgrade restarts. The updater remains the only component that
+  restarts the runtime.
+
+`penpot.service` exists only while the design stack is enabled. Its template is
+in `scripts/host-units.sh`; `penpot enable`/`components enable` installs it,
+`disable` removes it, and repair/update reconciles it.
 
 ## Layout
 
@@ -122,9 +138,11 @@ The apply path:
 On failure it checks the previous tag out again, restores the snapshot, rewrites
 the version and restarts.
 
-A release that changes `setup.sh` itself (the systemd units) needs one
-`sudo ./setup.sh --yes` afterwards: it is idempotent and keeps the values
-already in `.env`. The updater reports the outcome to the control chat.
+A release that changes the main `dsh.service` or `dsh-updater.service`
+templates still needs one `sudo ./setup.sh --yes` afterwards: it is idempotent
+and keeps the values already in `.env`. The boot fragments above are refreshed
+by `repair.sh --fix` during an update, so a new release can add the drop-in,
+needrestart override and `penpot.service` without a manual re-run.
 
 Compatibility rules are unchanged: same DSH part and same product major may
 jump; crossing either needs `--i-know-versions-are-incompatible`, which the

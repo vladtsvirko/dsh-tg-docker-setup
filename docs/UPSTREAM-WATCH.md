@@ -17,7 +17,7 @@ tags, merges, installs or runs `setup.sh`.
 | Commit | local branch `nightly/dsh-<target>`; not pushed |
 | No-op | pinned == newest stable/RC → one line, no files |
 
-`VERSION` is `<dsh>-<product>`: for `0.3.0-rc.1-0.2.1` the DSH part is
+`VERSION` is `<dsh>-<product>`: for `0.3.0-rc.1-0.2.2` the DSH part is
 `0.3.0-rc.1`. `setup.sh` installs exactly that version; there is no separate
 pin. Only stable and `-rc.` releases are targets — alphas are context, never a
 reason to move.
@@ -108,8 +108,8 @@ Read both reports, run the UAT they call out, then merge and tag per
 git switch main
 git merge --no-ff nightly/dsh-0.3.0-rc.1
 git push origin main
-git tag v0.3.0-rc.1-0.2.1
-git push origin v0.3.0-rc.1-0.2.1
+git tag v0.3.0-rc.1-0.2.2
+git push origin v0.3.0-rc.1-0.2.2
 ```
 
 If the release is unusable, delete the branch and the next run starts clean.

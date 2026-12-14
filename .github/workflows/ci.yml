@@ -32,6 +32,9 @@ jobs:
       - name: Installer tests
         run: node --test install.test.mjs
 
+      - name: Host unit fragment tests
+        run: node --test host-units.test.mjs
+
       - name: Update-path tests
         run: node --test update.test.mjs
 
@@ -60,13 +63,14 @@ jobs:
         run: node --test upstream-watch.test.mjs
 
       - name: Shell syntax
-        run: bash -n setup.sh entrypoint.sh healthcheck.sh scripts/repair.sh scripts/design-tls.sh scripts/devtools.sh
+        run: bash -n setup.sh entrypoint.sh healthcheck.sh scripts/repair.sh scripts/host-units.sh scripts/design-tls.sh scripts/devtools.sh
 
       - name: Scripts and design stack
         run: |
           # The repair script must be executable in the checkout: the installer
           # runs it by path, and a mode bit lost in a release breaks --doctor.
           test -x scripts/repair.sh
+          test -x scripts/host-units.sh
           test -x scripts/credentials.mjs
           test -x scripts/upstream-watch.mjs
           # The HTTPS front runs it by path, and the compose mounts both files.

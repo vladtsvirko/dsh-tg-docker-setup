@@ -1142,7 +1142,7 @@ read_existing_env() {
 # and the checkout is never deleted — the last line says what to remove.
 uninstall_plan() {
   printf '    directory: %s\n' "$DIR"
-  printf '    removes:   dsh.service, dsh-updater.service and the /usr/local/bin launchers\n'
+  printf '    removes:   dsh.service, dsh-updater.service, penpot.service, boot fragments and the /usr/local/bin launchers\n'
   if [ "$PURGE" = 1 ]; then
     printf '    deletes:   %s/data, %s/.env, %s/backups\n' "$DIR" "$DIR" "$DIR"
   else
@@ -1168,6 +1168,20 @@ uninstall_run() {
         fi
       fi
     fi
+  fi
+
+  # Setup-owned boot fragments and the optional stack's boot unit. Removing the
+  # runtime's unit does not mean Penpot may keep resurrecting itself at boot.
+  if [ -f /etc/systemd/system/penpot.service ]; then
+    log "stopping and removing the Penpot boot unit"
+    run systemctl disable --now penpot.service 2>/dev/null || true
+    run rm -f /etc/systemd/system/penpot.service
+  fi
+  run rm -f /etc/systemd/system/dsh.service.d/10-runtime-dir.conf
+  run rmdir /etc/systemd/system/dsh.service.d 2>/dev/null || true
+  run rm -f /etc/needrestart/conf.d/10-dsh.conf
+  if command -v systemctl >/dev/null 2>&1; then
+    run systemctl daemon-reload
   fi
 
   if [ "$PURGE" = 1 ]; then
@@ -1220,6 +1234,91 @@ ensure_linger() {
   if [ ! -d "/run/user/$uid" ]; then
     run install -d -m 700 -o "$SERVICE_USER" -g "$SERVICE_USER" "/run/user/$uid" 2>/dev/null \
       || warn "could not create /run/user/$uid; dsh.service may fail with 226/NAMESPACE"
+  fi
+}
+
+# --- setup-owned host units ------------------------------------------------
+# The templates live in scripts/host-units.sh so an install, a component
+# command, a repair and an update from an older setup.sh all write the same
+# files. This script owns the systemctl side of the lifecycle.
+
+systemd_unit_dir() {
+  printf '%s\n' "${DSH_SYSTEMD_UNIT_DIR:-/etc/systemd/system}"
+}
+
+needrestart_conf_dir() {
+  printf '%s\n' "${DSH_NEEDRESTART_CONF_DIR:-/etc/needrestart/conf.d}"
+}
+
+host_units_helper() {
+  local helper
+  for helper in "${SRC_DIR:-}/scripts/host-units.sh" "${DIR:-}/scripts/host-units.sh"; do
+    [ -n "$helper" ] || continue
+    [ -x "$helper" ] || continue
+    printf '%s\n' "$helper"
+    return 0
+  done
+  return 1
+}
+
+systemd_unit_dir_writable() {
+  local dir
+  dir="$(systemd_unit_dir)"
+  if [ -z "${DSH_SYSTEMD_UNIT_DIR:-}" ] && [ "$(id -u)" != 0 ]; then return 1; fi
+  mkdir -p "$dir" 2>/dev/null || true
+  [ -d "$dir" ] && [ -w "$dir" ]
+}
+
+penpot_unit_sync() {
+  local compose_dir=$1 helper unit_dir
+  helper="$(host_units_helper)" || {
+    warn "scripts/host-units.sh is missing — the Penpot boot unit was not installed"
+    return 1
+  }
+  if ! systemd_unit_dir_writable; then
+    warn "cannot write the Penpot boot unit under $(systemd_unit_dir) — run as root"
+    return 1
+  fi
+  unit_dir="$(systemd_unit_dir)"
+  if ! "$helper" penpot-unit "$compose_dir" --unit-dir "$unit_dir"; then
+    warn "could not write penpot.service"
+    return 1
+  fi
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl daemon-reload >/dev/null 2>&1 || warn "systemctl daemon-reload failed"
+    systemctl enable penpot.service >/dev/null 2>&1 || {
+      warn "could not enable penpot.service"
+      return 1
+    }
+  fi
+  log "Penpot boot unit: penpot.service (enabled)"
+  return 0
+}
+
+penpot_unit_enable() {
+  penpot_unit_sync "$1" || return 1
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl start penpot.service >/dev/null 2>&1 \
+      || { warn "could not start penpot.service"; return 1; }
+  fi
+}
+
+penpot_unit_disable() {
+  local helper unit_dir
+  unit_dir="$(systemd_unit_dir)"
+  helper="$(host_units_helper || true)"
+  if [ -f "$unit_dir/penpot.service" ] && command -v systemctl >/dev/null 2>&1; then
+    systemctl disable --now penpot.service >/dev/null 2>&1 || true
+  fi
+  if systemd_unit_dir_writable; then
+    if [ -n "$helper" ]; then
+      "$helper" penpot-remove --unit-dir "$unit_dir" || warn "could not remove penpot.service"
+    else
+      rm -f "$unit_dir/penpot.service"
+    fi
+    if command -v systemctl >/dev/null 2>&1; then
+      systemctl daemon-reload >/dev/null 2>&1 || warn "systemctl daemon-reload failed"
+    fi
   fi
 }
 
@@ -2020,6 +2119,7 @@ design_reconcile() {
   [ "$(env_get PENPOT_ENABLED)" = 1 ] || return 0
   local dir="$DEPLOY_DIR/design"
   [ -f "$dir/compose.yaml" ] || return 0
+  penpot_unit_sync "$dir" || warn "the Penpot boot unit was not installed"
   component_running "$dir" "$dir/compose.yaml" || return 0
   local bind tls_port
   bind="$(env_get DSH_BIND_IP)"; [ -n "$bind" ] || bind=127.0.0.1
@@ -2068,7 +2168,12 @@ component_apply() {
   fi
 
   if [ ! -f "$env_file" ]; then
-    [ "$action" = disable ] && { log "$display is not installed; nothing to disable"; return 0; }
+    if [ "$action" = disable ]; then
+      # A boot unit can outlive a deleted design/.env; do not leave it behind.
+      penpot_unit_disable || warn "could not remove the $display boot unit"
+      log "$display is not installed; nothing to disable"
+      return 0
+    fi
     [ -f "$template" ] || die "no $env_file and no $template to create it from"
     mkdir -p "$compose_dir"
     cp "$template" "$env_file"
@@ -2140,6 +2245,8 @@ component_apply() {
       else
         warn "no Penpot access token — create one in Penpot (Settings → Access tokens) and set PENPOT_ACCESS_TOKEN in $env_file"
       fi
+      penpot_unit_enable "$compose_dir" \
+        || warn "$display will not start automatically after the next reboot"
       if dsh_deployed; then
         log "Penpot is up — the DSH Penpot tools load on the next dsh.service start (setup.sh install restarts it)"
       else
@@ -2147,6 +2254,7 @@ component_apply() {
       fi
       ;;
     disable)
+      penpot_unit_disable || warn "could not remove the $display boot unit"
       log "stopping $name (data stays in $compose_dir/data)"
       ( cd "$compose_dir" && podman-compose -f "$compose_file" down ) || warn "podman-compose down failed"
       if dsh_deployed; then
@@ -3537,6 +3645,7 @@ design_apply() {
   prepare_penpot_tls "$dir" "$DSH_BIND_IP" || warn "Penpot will be reachable over HTTP only"
   ( cd "$dir" && run podman-compose -f compose.yaml up -d --force-recreate penpot-frontend penpot-tls ) || die "podman-compose failed for the design stack"
   design_ufw_apply
+  penpot_unit_enable "$dir" || warn "the Penpot boot unit was not installed"
 
   log "waiting for Penpot on http://$DSH_BIND_IP:$DSH_DESIGN_PORT/"
   local waited=0
@@ -3696,6 +3805,18 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 EOF
+
+  local units_helper
+  if units_helper="$(host_units_helper)"; then
+    "$units_helper" dsh-runtime-dir "$SERVICE_USER" --unit-dir "$(systemd_unit_dir)" \
+      || warn "could not write the dsh.service boot ordering drop-in"
+    if [ -d /etc/needrestart ] || [ -n "${DSH_NEEDRESTART_CONF_DIR:-}" ]; then
+      "$units_helper" needrestart-dsh --conf-dir "$(needrestart_conf_dir)" \
+        || warn "could not write the needrestart override"
+    fi
+  else
+    warn "scripts/host-units.sh is missing — the dsh.service boot ordering was not installed"
+  fi
 
   run systemctl daemon-reload
 }

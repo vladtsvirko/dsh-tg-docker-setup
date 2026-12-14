@@ -1,6 +1,6 @@
 # Acceptance run: the native install
 
-These steps were written for `v0.3.0-rc.1-0.2.1`; if you are accepting a later
+These steps were written for `v0.3.0-rc.1-0.2.2`; if you are accepting a later
 tag, substitute it everywhere below.
 
 One run, ~20 minutes. The point is not to see it work once, but to see the
@@ -33,8 +33,8 @@ in step 7.
 Install the way a stranger would — one downloaded file:
 
 ```sh
-wget -qO- https://raw.githubusercontent.com/vladtsvirko/dsh-tg-docker-setup/v0.3.0-rc.1-0.2.1/setup.sh | sudo bash -s -- --check --dir /srv/dsh
-wget -qO- https://raw.githubusercontent.com/vladtsvirko/dsh-tg-docker-setup/v0.3.0-rc.1-0.2.1/setup.sh | sudo bash -s -- --dir /srv/dsh
+wget -qO- https://raw.githubusercontent.com/vladtsvirko/dsh-tg-docker-setup/v0.3.0-rc.1-0.2.2/setup.sh | sudo bash -s -- --check --dir /srv/dsh
+wget -qO- https://raw.githubusercontent.com/vladtsvirko/dsh-tg-docker-setup/v0.3.0-rc.1-0.2.2/setup.sh | sudo bash -s -- --dir /srv/dsh
 ```
 
 All `./setup.sh` and `./setup.sh update` checks below run from `/srv/dsh`.
@@ -47,9 +47,11 @@ All `./setup.sh` and `./setup.sh update` checks below run from `/srv/dsh`.
       `Proceed? [Y/n]`
 - [ ] it installs Node 22 (and says so), then `dsh` and `pnpm`; a missing Podman
       daemon is not an error for this run
-- [ ] the installer ends with `==> installed: 0.3.0-rc.1-0.2.1`
+- [ ] the installer ends with `==> installed: 0.3.0-rc.1-0.2.2`
 - [ ] the self-check that follows reports `clean`: `service`, `web` and
       `data-owner` all ok
+- [ ] the self-check includes `ok boot-dsh` (and `ok boot-needrestart` when
+      needrestart is installed)
 - [ ] `sudo ./setup.sh doctor` (no `--fix`) exits 0 and names the deployed
       `OPENCODE_GO_API_KEY` without printing it
 - [ ] `./setup.sh doctor --fix` is idempotent: a second run changes nothing
@@ -76,7 +78,7 @@ All `./setup.sh` and `./setup.sh update` checks below run from `/srv/dsh`.
 - [ ] tap it, add the bot to a new group with Topics enabled: the group gets a
       dashboard
 - [ ] `/new` in the group creates a topic; a message in it gets a streamed answer
-- [ ] `/system status` shows: version `0.3.0-rc.1-0.2.1`, the admin line,
+- [ ] `/system status` shows: version `0.3.0-rc.1-0.2.2`, the admin line,
       `web: 127.0.0.1:<port> answered …`, `key: set`,
       `registry: 1 workspace(s) in the runtime · 1 bound to Telegram`,
       `data: … this runtime`, `last agent error: none`
@@ -126,6 +128,8 @@ All `./setup.sh` and `./setup.sh update` checks below run from `/srv/dsh`.
 - [ ] change the Penpot port: the card reports done, the stack answers on the new
       port, and `/system status` still shows the runtime healthy
 - [ ] disable it: the stack stops, the runtime keeps working
+- [ ] `systemctl is-enabled penpot.service` is `enabled`; after a reboot DSH,
+      the updater and the Penpot stack are back without a manual start
 
 ## 7b. Mobile toolchains (only if you chose them)
 
@@ -230,6 +234,8 @@ sudo ./setup.sh uninstall             # asks for confirmation
 ```
 
 - [ ] `systemctl status dsh.service` says it does not exist
+- [ ] `dsh.service.d/10-runtime-dir.conf`, `/etc/needrestart/conf.d/10-dsh.conf`
+      and `penpot.service` are gone
 - [ ] `/usr/local/bin/dsh-*` launchers are gone
 - [ ] `data/`, `.env` and `backups/` are still there
 - [ ] the last lines say which user and directory remain, and how to remove them
