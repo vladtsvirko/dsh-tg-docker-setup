@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0-rc.1-0.2.1
+
+### Fixed
+
+- **SDK package availability now checks a real install candidate.** The
+  emulator runtime dependency list contains both `libasound2t64` (newer
+  Debian/Ubuntu) and `libasound2` (older releases). `apt-cache show` reported
+  the removed name as known even when its candidate was `(none)`, so the
+  emulator install failed on the whole apt command. `apt_available` now
+  requires a non-`(none)` candidate; the fallback package is skipped.
+
 ## 0.3.0-rc.1-0.2.0
 
 ### Added

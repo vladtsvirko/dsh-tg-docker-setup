@@ -120,7 +120,9 @@ apt_install() {
 }
 
 apt_available() {
-  apt-cache show "$1" >/dev/null 2>&1
+  local candidate
+  candidate="$(apt-cache policy "$1" 2>/dev/null | awk '/Candidate:/ { print $2; exit }')"
+  [ -n "$candidate" ] && [ "$candidate" != "(none)" ]
 }
 
 
