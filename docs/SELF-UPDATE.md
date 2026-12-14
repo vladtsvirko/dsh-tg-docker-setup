@@ -39,11 +39,11 @@ crossing, so an unattended update cannot cross on its own.
 ## Tag convention
 
 Tags match `<dsh>-<major>.<minor>.<patch>`, for example
-`v0.3.0-rc.1-0.1.1`, and the target must be a descendant of the current one:
+`v0.3.0-rc.1-0.1.2`, and the target must be a descendant of the current one:
 
 ```sh
-git tag v0.3.0-rc.1-0.1.1
-git push origin v0.3.0-rc.1-0.1.1
+git tag v0.3.0-rc.1-0.1.2
+git push origin v0.3.0-rc.1-0.1.2
 ```
 
 - Product `0.x` is the compatible line; `1.0.0` marks a break.

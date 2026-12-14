@@ -25,7 +25,7 @@ sudo -u dsh env XDG_RUNTIME_DIR=/run/user/995 \
 podman run --rm --memory 512m --cpus 1 docker.io/library/postgres:15 --version
 podman ps -a
 podman rm -f <id>
-podman system prune -f
+podman image prune -f
 ```
 
 - Use **fully qualified images** (`docker.io/...`); short names may prompt for a
@@ -35,8 +35,34 @@ podman system prune -f
 - Mount only what the test needs, and only paths owned by `dsh` (for example
   under `/srv/dsh/data/workspace`).
 - Storage lives under `/srv/dsh/data/home/.local/share/containers`; it is part
-  of the data backup and can grow. `podman system prune` is the cleanup.
+  of the data backup and can grow. `podman image prune -f` removes dangling
+  build stages; `podman system prune` is a broader cleanup.
 - Containers share the host kernel. This is isolation, not a VM.
+
+### Image hygiene
+
+Tag every build result:
+
+```sh
+podman build -t "localhost/<project>:<tag>" -f Dockerfile .
+podman image prune -f
+```
+
+A multi-stage build keeps its intermediate build stage as a dangling
+`<none>:<none>` image. That is normal, not a missing `-t`, and the stage can be
+as large as the compiler toolchain. Prune dangling images after a successful
+build; do not collapse a multi-stage Dockerfile to avoid them.
+
+- `podman image prune -f` removes only dangling images.
+- `podman image prune -a -f` also removes tagged images not used by a container;
+  use it only after checking the tags and running units.
+- `podman system prune -f` is broader: it also removes stopped containers,
+  unused networks and build cache.
+- Prune is global to the Podman store. Do not prune while another build is
+  running.
+
+The shipped `podman` skill describes the build-and-cleanup pattern; it is
+installed with the other setup skills at boot. See `skills/podman/SKILL.md`.
 
 `podman-compose` is installed only when Penpot is selected; for a one-off
 compose file use `podman-compose` after installing it yourself, or plain

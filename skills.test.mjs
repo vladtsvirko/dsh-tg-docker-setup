@@ -49,6 +49,16 @@ test('curated and vendored skills do not shadow each other', async () => {
   assert.equal(new Set(all).size, all.length, `duplicate skill names: ${all.join(', ')}`)
 })
 
+test('the podman skill covers tagging and dangling-stage cleanup', async () => {
+  const text = await readFile(join(here, 'skills', 'podman', 'SKILL.md'), 'utf8')
+  assert.match(text, /podman build -t/)
+  assert.match(text, /multi-stage/)
+  assert.match(text, /dangling/i)
+  assert.match(text, /podman image prune -f/)
+  assert.match(text, /podman image prune -a/)
+  assert.match(text, /do not run.*concurrently/is)
+})
+
 test('the vendored Android skills keep their Apache license and provenance', async () => {
   const vendored = await skillDirs('vendor/android-skills')
   assert.ok(vendored.length >= 40, `expected the full Android skill set, found ${vendored.length}`)

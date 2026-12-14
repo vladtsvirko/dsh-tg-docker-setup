@@ -116,7 +116,7 @@ curl -fsSL …/setup.sh | bash -s -- --yes --config answers.env
 ```
 
 The release the one-liner fetches is the newest tag; pin it with `--ref
-v0.3.0-rc.1-0.1.1`. `--dir` moves the deployment directory (default `/srv/dsh`).
+v0.3.0-rc.1-0.1.2`. `--dir` moves the deployment directory (default `/srv/dsh`).
 If Node is already installed and you would rather manage it yourself, pass
 `--no-deps`: the installer then fails with the exact command to run instead of
 touching apt.
@@ -273,6 +273,7 @@ implementation workflow they cover. `/skills` lists them all by name.
 |---|---|
 | `apple-hig` | Apple Human Interface Guidelines — designing, reviewing, or implementing iOS, iPadOS, macOS, tvOS, visionOS, watchOS, or Apple-flavored web UI. |
 | `android-material` | Android design guidance and Material 3 (M3 Expressive) — phones, tablets, foldables, Wear OS, TV, XR, Auto, ChromeOS, and Google Play quality checks. |
+| `podman` | Rootless Podman builds and containers — tag the final image and prune dangling multi-stage build stages before they fill the disk. |
 
 ## Knobs that matter
 
@@ -316,7 +317,7 @@ the tools, template contents, resource limits and rebuild command.
 Three artifacts, two release tracks:
 
 ```
-setup          0.3.0-rc.1-0.1.1      tag v0.3.0-rc.1-0.1.1
+setup          0.3.0-rc.1-0.1.2      tag v0.3.0-rc.1-0.1.2
 connector      0.26.0                 tag v0.26.0
 penpot plugin  0.11.0                 tag v0.11.0
 ```

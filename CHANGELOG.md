@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0-rc.1-0.1.2
+
+### Added
+
+- **A `podman` skill for every session.** It covers the setup's rootless Podman
+  layout, fully qualified images, always tagging the final build, and the
+  important multi-stage case: the compiler stage remains as a large
+  `<none>:<none>` image after the final image is tagged. The routine cleanup is
+  `podman image prune -f`; broader `-a`/`system prune` commands are described
+  with their tradeoffs.
+- The skill is shipped from `skills/podman/` and installed with the other setup
+  skills on every boot.
+
+### Changed
+
+- `docs/CONTAINERS.md` now recommends dangling-image cleanup instead of a broad
+  `podman system prune`, and explains why the intermediate image exists.
+
 ## 0.3.0-rc.1-0.1.1
 
 ### Fixed
