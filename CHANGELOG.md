@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0-rc.1-0.2.0
+
+### Added
+
+- **Shared Android emulator component.** `setup.sh devtools install --tools
+  android,emulator` (or the installer's Android emulator question) installs
+  Android Emulator, `platforms;android-34` and the API 34
+  `google_apis/x86_64` system image into the existing shared
+  `/opt/dsh-devtools/android-sdk`. Every project can use one SDK; AVDs remain
+  user state under `~/.android/avd`. The emulator is explicit, never part of
+  `all`, because it needs `/dev/kvm` and about 5.4 GB.
+- A setup skill, `android-shared-sdk`, tells projects to point
+  `local.properties` at `/opt/dsh-devtools/android-sdk`, add missing SDK
+  components as root instead of creating project-local SDKs, and keep AVDs in
+  the user directory.
+
+### Changed
+
+- `docs/DEVTOOLS.md` now distinguishes the Android build stack from the
+  optional emulator and documents the shared-SDK rule.
+
 ## 0.3.0-rc.1-0.1.2
 
 ### Added

@@ -8,14 +8,20 @@ update never reinstalls or replaces them.
 setup.sh install --devtools ios,android     # or answer the install question
 setup.sh devtools status
 setup.sh devtools install --tools android
+setup.sh devtools install --tools android,emulator
 setup.sh devtools remove --tools ios
 ```
 
-`--devtools` accepts `none`, `ios`, `android` or `all`. The answer is stored as
+`--devtools` accepts `none`, `ios`, `android`, `emulator`,
+`android,emulator` or `all`. The answer is stored as
 `DSH_DEVTOOLS` in `.env`. On a fresh interactive install the installer asks
 once; `--yes` leaves it `none` unless the flag or an answers file says
 otherwise. Re-running the installer keeps the deployed answer and does not
 reinstall anything unless `--devtools` is given again.
+When Android is selected, a second question offers the optional emulator.
+
+`all` means iOS + the Android **build** stack. The emulator is never implicit;
+add `emulator` explicitly.
 
 Versions are pinned in [`devtools.json`](../devtools.json) and are independent
 of setup releases. Bumping them is a normal setup change, but it only takes
@@ -141,9 +147,31 @@ Installed:
 
 Everything lives under `/opt/dsh-devtools/android-sdk` and is root-owned. The
 agent can execute the tools but cannot install more SDK packages; use
-`sudo sdkmanager ...` for that. Android Studio and the emulator are **not**
-installed: a native build needs neither, and the emulator needs a desktop, KVM
-and a lot of disk.
+`sudo sdkmanager ...` for that. Android Studio is not installed. The emulator
+is a **separate optional component**; the build stack alone does not install
+it, because it needs KVM and about 5.4 GB.
+
+### Android emulator
+
+```sh
+sudo ./setup.sh devtools install --tools android,emulator
+```
+
+This adds, to the same shared SDK:
+
+| Piece | Version |
+|---|---|
+| Android Emulator | latest for the pinned channel |
+| SDK platform | `android-34` |
+| System image | `system-images;android-34;google_apis;x86_64` |
+
+Every project uses the same `/opt/dsh-devtools/android-sdk`; AVDs remain in
+`~/.android/avd`. Do not copy the SDK into a project workspace. The
+`android-shared-sdk` skill carries the project rules.
+
+The emulator is not needed for Gradle, lint, JVM tests or CI. It requires
+`/dev/kvm`; the setup cannot create that on a host without virtualization.
+Install it only where local connected tests are wanted.
 
 `install` runs `sdkmanager --licenses` and accepts the Android SDK license on
 this host. That is what choosing `android` consents to. Project dependencies
@@ -185,11 +213,17 @@ is still a host step; the card prints the command rather than asking for a
 password. The updater's `docs/UPDATER.md` documents the endpoint and its
 validation.
 
+The card's install actions currently cover `ios` and `android`; the
+`emulator` component is installed from the host with
+`./setup.sh devtools install --tools android,emulator`. It will appear in the
+card once the connector's devtools model includes it.
+
 ## Disk, OS and architecture
 
-Each toolchain needs roughly 7 GB free; installing both needs about 14 GB.
-The installer checks free space under `/opt` before downloading and stops with
-the exact shortfall instead of filling the disk.
+The Android build stack checks for roughly 7 GB free and the emulator for
+another 7 GB; together they need about 12 GB in practice. The iOS tree is
+roughly 7 GB. The installer checks free space under `/opt` before downloading
+and stops with the exact shortfall instead of filling the disk.
 
 Swift builds are selected for Ubuntu 22.04/24.04/26.04 and Debian 12/13.
 Android's command-line tools are x86_64 only. Other distributions or

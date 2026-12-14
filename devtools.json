@@ -30,6 +30,61 @@
       "java": ["openjdk-21-jdk-headless", "openjdk-17-jdk-headless"],
       "minFreeMB": 7000,
       "note": "Installing the SDK accepts the Android SDK license on this host. The emulator is not installed: it needs a desktop and KVM, and a device or CI is the normal target."
+    },
+    "emulator": {
+      "label": "Android emulator (API 34)",
+      "description": "Android Emulator, API 34 google_apis x86_64 system image and the matching platform, installed into the same /opt/dsh-devtools/android-sdk. Shared by every project; AVDs stay in the user's ~/.android/avd.",
+      "packages": [
+        "emulator",
+        "platforms;android-34",
+        "system-images;android-34;google_apis;x86_64"
+      ],
+      "apt": [
+        "libx11-6",
+        "libxext6",
+        "libxrender1",
+        "libxcomposite1",
+        "libxcursor1",
+        "libxi6",
+        "libxrandr2",
+        "libxtst6",
+        "libxfixes3",
+        "libxdamage1",
+        "libxkbcommon0",
+        "libxkbcommon-x11-0",
+        "libxkbfile1",
+        "libxcb1",
+        "libx11-xcb1",
+        "libxcb-icccm4",
+        "libxcb-image0",
+        "libxcb-keysyms1",
+        "libxcb-render-util0",
+        "libxcb-shape0",
+        "libxcb-xfixes0",
+        "libxcb-xinerama0",
+        "libxcb-xkb1",
+        "libxcb-dri3-0",
+        "libxcb-present0",
+        "libxcb-sync1",
+        "libxshmfence1",
+        "libwayland-client0",
+        "libwayland-server0",
+        "libgl1",
+        "libegl1",
+        "libgbm1",
+        "libnss3",
+        "libpulse0",
+        "libasound2t64",
+        "libasound2",
+        "libfontconfig1",
+        "libdbus-1-3"
+      ],
+      "minFreeMB": 7000,
+      "supported": {
+        "ubuntu": ["22.04", "24.04", "26.04"],
+        "debian": ["12", "13"]
+      },
+      "note": "Requires /dev/kvm and enough RAM. The emulator is not needed for Gradle, lint, JVM tests or CI; install it only for local connected tests. AVD state is disposable and belongs to the user, not the setup."
     }
   }
 }

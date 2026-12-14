@@ -59,6 +59,15 @@ test('the podman skill covers tagging and dangling-stage cleanup', async () => {
   assert.match(text, /do not run.*concurrently/is)
 })
 
+test('the Android skill keeps projects on the shared SDK', async () => {
+  const text = await readFile(join(here, 'skills', 'android-shared-sdk', 'SKILL.md'), 'utf8')
+  assert.match(text, /\/opt\/dsh-devtools\/android-sdk/)
+  assert.match(text, /local\.properties/)
+  assert.match(text, /system-images/)
+  assert.match(text, /Do not commit `local\.properties`/)
+  assert.match(text, /AVDs are user state/)
+})
+
 test('the vendored Android skills keep their Apache license and provenance', async () => {
   const vendored = await skillDirs('vendor/android-skills')
   assert.ok(vendored.length >= 40, `expected the full Android skill set, found ${vendored.length}`)

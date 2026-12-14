@@ -889,7 +889,7 @@ rea_status_summary() {
 }
 
 devtools_normalize() {
-  local raw="${1:-}" out="" part ios=0 android=0
+  local raw="${1:-}" out="" part ios=0 android=0 emulator=0
   local -a parts
   raw="${raw//[[:space:]]/}"
   case "$raw" in
@@ -901,19 +901,43 @@ devtools_normalize() {
     case "$part" in
       ios|iOS|IOS) ios=1 ;;
       android|Android|ANDROID) android=1 ;;
-      *) die "unknown devtools value: $part (choose none, ios, android or all)" ;;
+      emulator|android-emulator|Android-emulator|ANDROID-EMULATOR) emulator=1 ;;
+      *) die "unknown devtools value: $part (choose none, ios, android, emulator, android-emulator or all)" ;;
     esac
   done
   [ "$ios" = 1 ] && out=ios
   if [ "$android" = 1 ]; then
     [ -n "$out" ] && out="$out,android" || out=android
   fi
+  [ "$emulator" = 1 ] && out="${out:+$out,}emulator"
   printf '%s' "${out:-none}"
 }
 
 devtools_has() {
   case ",$DEVTOOLS," in *",$1,"*) return 0 ;; esac
   return 1
+}
+
+# Android build + emulator are one SDK tree; ask separately so a build-only
+# install does not silently grow by 5.4 GB.
+devtools_emulator_prompt() {
+  local default=no cleaned
+  devtools_has android || return 0
+  devtools_has emulator && default=yes
+  ask DEVTOOLS_EMULATOR "Install Android emulator + API 34 image (adds ~5.4 GB, needs KVM)?" "$default"
+  case "$DEVTOOLS_EMULATOR" in
+    y|Y|yes|Yes|YES)
+      DEVTOOLS="$(devtools_normalize "$DEVTOOLS,emulator")"
+      DEVTOOLS_REQUESTED=1
+      ;;
+    n|N|no|No|NO|"")
+      if devtools_has emulator; then
+        cleaned="$(printf '%s' "$DEVTOOLS" | tr ',' '\n' | grep -vx emulator | paste -sd, -)"
+        DEVTOOLS="$(devtools_normalize "${cleaned:-none}")"
+        DEVTOOLS_REQUESTED=1
+      fi
+      ;;
+  esac
 }
 
 devtools_installed() {
@@ -926,19 +950,28 @@ devtools_installed() {
       [ -x "$DEVTOOLS_ROOT/android-sdk/cmdline-tools/latest/bin/sdkmanager" ] \
         && [ -d "$DEVTOOLS_ROOT/android-sdk/platforms/android-36" ]
       ;;
+    emulator)
+      [ -x "$DEVTOOLS_ROOT/android-sdk/emulator/emulator" ] \
+        && [ -d "$DEVTOOLS_ROOT/android-sdk/system-images/android-34/google_apis/x86_64" ] \
+        && [ -d "$DEVTOOLS_ROOT/android-sdk/platforms/android-34" ]
+      ;;
     *) return 1 ;;
   esac
 }
 
 devtools_plan_summary() {
   local out="" sep=""
-  [ "$DEVTOOLS" = none ] && { printf 'none (optional: --devtools ios,android)'; return 0; }
+  [ "$DEVTOOLS" = none ] && { printf 'none (optional: --devtools ios,android,android+emulator)'; return 0; }
   if devtools_has ios; then
     out="iOS: Swift + xtool (Xcode.xip to build; Apple login only to sign/deploy)"
     sep=" · "
   fi
   if devtools_has android; then
     out="${out}${sep}Android: JDK + SDK 36 + NDK (SDK license accepted on this host)"
+    sep=" · "
+  fi
+  if devtools_has emulator; then
+    out="${out}${sep}Android emulator: API 34 image + platform 34 (needs KVM)"
   fi
   printf '%s' "$out"
 }
@@ -950,6 +983,9 @@ devtools_status_summary() {
   if devtools_has android; then
     [ -n "$out" ] && sep=", " || sep=""
     out="${out}${sep}android $(devtools_installed android && printf ok || printf missing)"
+  fi
+  if devtools_has emulator; then
+    out="${out}${out:+, }emulator $(devtools_installed emulator && printf ok || printf missing)"
   fi
   printf '%s' "${out:-none}"
 }
@@ -976,7 +1012,7 @@ devtools_env_write() {
   local file="$1" tools="$2" java ndk
   set_env DSH_DEVTOOLS "$tools" "$file"
   case ",$tools," in
-    *,android,*)
+    *,android,*|*,emulator,*)
       if devtools_installed android; then
         set_env ANDROID_HOME "$DEVTOOLS_ROOT/android-sdk" "$file"
         set_env ANDROID_SDK_ROOT "$DEVTOOLS_ROOT/android-sdk" "$file"
@@ -2176,11 +2212,14 @@ setup.sh install — install or repair the deployment.
 
 Options:
   --design penpot|none   optional Penpot stack on Podman; DSH runs without it
-  --devtools LIST        optional mobile host toolchains: none, ios, android
-                         or all. iOS is Swift + xtool; the Xcode.xip is needed
+  --devtools LIST        optional mobile host toolchains: none, ios, android,
+                         emulator or all. iOS is Swift + xtool; the Xcode.xip is needed
                          to build, but Apple login is opt-in and only required
                          to sign/deploy. Android is JDK + SDK + NDK. Each is
                          several GB and is not replaced by a setup update.
+                         Add `emulator` (or `android-emulator`) to install the
+                         API 34 emulator + system image into the same shared
+                         SDK; it needs /dev/kvm and ~5.4 GB more.
                          The interactive installer also offers an optional
                          REA reverse-engineering VM (none/standard/full):
                          one immutable template, cloned per start. There is
@@ -2262,6 +2301,7 @@ setup.sh devtools — optional host toolchains for mobile apps.
   ./setup.sh devtools status
   sudo ./setup.sh devtools install --tools ios
   sudo ./setup.sh devtools install --tools android
+  sudo ./setup.sh devtools install --tools android,emulator
   sudo ./setup.sh devtools install --tools all
   sudo ./setup.sh devtools remove --tools ios
 
@@ -2278,6 +2318,10 @@ ios      Swift and xtool. It builds SwiftPM packages into iOS apps without a
 android  OpenJDK, Android command-line tools, platform-tools, platform 36,
          build-tools 36.1.0, the NDK and CMake. No Android Studio and no
          emulator. Installing accepts the Android SDK license on this host.
+emulator Android emulator, API 34 google_apis x86_64 system image and
+         platform 34, installed into the same /opt/dsh-devtools/android-sdk.
+         Shared by every project; AVDs live in the user's ~/.android/avd.
+         Needs /dev/kvm and about 5.4 GB. It implies the android toolchain.
 
 Login is deliberately not part of `install`: without a token the agent can
 develop but cannot deploy. Once logged in, the token lives in the service
@@ -2462,7 +2506,15 @@ cmd_devtools() {
       combined="$(sed -n 's/^DSH_DEVTOOLS=//p' "$ENV_FILE" 2>/dev/null | tail -1)"
       [ -n "$combined" ] || combined=none
       combined="$(devtools_normalize "$combined")"
-      for t in ios android; do
+      case ",$tools," in *",emulator,"*)
+        case ",$tools," in *",android,"*) ;; *) tools="android,$tools" ;; esac
+        ;;
+      esac
+      case ",$combined," in *",emulator,"*)
+        case ",$combined," in *",android,"*) ;; *) combined="android,$combined" ;; esac
+        ;;
+      esac
+      for t in ios android emulator; do
         case ",$tools," in *",$t,"*) ;; *) continue ;; esac
         case ",$combined," in *",$t,"*) continue ;; esac
         [ "$combined" = none ] && combined="$t" || combined="$combined,$t"
@@ -2522,7 +2574,7 @@ cmd_devtools() {
       bash "$script" remove --tools "$remove" --root "$root" \
         || die "toolchain removal did not complete"
       current="$(devtools_normalize "$current")"
-      for t in ios android; do
+      for t in ios android emulator; do
         case ",$current," in *",$t,"*) ;; *) continue ;; esac
         case ",$remove," in *",$t,"*) continue ;; esac
         [ -n "$remaining" ] && remaining="$remaining,$t" || remaining="$t"
@@ -2797,6 +2849,8 @@ fi
 if [ "$DEVTOOLS_SET" = 0 ] && [ ! -f "$DIR/.env" ] && can_ask; then
   printf 'Optional mobile toolchains for the agent: iOS (Swift + xtool), Android (JDK + SDK + NDK).\n' >&2
   ask DEVTOOLS "Install mobile toolchains (none/ios/android/all)" none
+  DEVTOOLS="$(devtools_normalize "$DEVTOOLS")"
+  devtools_emulator_prompt
   DEVTOOLS_REQUESTED=1
 fi
 
@@ -3050,6 +3104,7 @@ if [ "$CUSTOMIZE" = 1 ]; then
   ask DEVTOOLS "Mobile toolchains (none/ios/android/all)" "$DEVTOOLS"
   DEVTOOLS="$(devtools_normalize "$DEVTOOLS")"
   [ "$DEVTOOLS" = "$old_devtools" ] || DEVTOOLS_REQUESTED=1
+  devtools_emulator_prompt
   old_rea="$REA_INSTALL"
   case "$REA_INSTALL" in
     full) rea_default=full ;;

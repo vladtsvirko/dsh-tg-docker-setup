@@ -58,19 +58,21 @@ normalize_tools() {
     ""|none|None|NONE) printf 'none'; return 0 ;;
     all|All|ALL) printf 'ios,android'; return 0 ;;
   esac
-  local ios=0 android=0
+  local ios=0 android=0 emulator=0
   IFS=',' read -r -a parts <<<"$raw"
   for part in "${parts[@]}"; do
     case "$part" in
       ios|iOS|IOS) ios=1 ;;
       android|Android|ANDROID) android=1 ;;
-      *) die "unknown toolchain: $part (known: ios, android, all, none)" ;;
+      emulator|android-emulator|Android-emulator|ANDROID-EMULATOR) emulator=1 ;;
+      *) die "unknown toolchain: $part (known: ios, android, emulator, android-emulator, all, none)" ;;
     esac
   done
   [ "$ios" = 1 ] && out="ios"
   if [ "$android" = 1 ]; then
     [ -n "$out" ] && out="$out,android" || out="android"
   fi
+  [ "$emulator" = 1 ] && out="${out:+$out,}emulator"
   [ -n "$out" ] || out=none
   printf '%s' "$out"
 }
@@ -422,13 +424,58 @@ EOF
   log "Android SDK ready: $sdk (JDK $JAVA_HOME)"
 }
 
+install_emulator() {
+  local sdk sm log_file rc
+  sdk="$ROOT/android-sdk"
+  sm="$(sdkmanager_bin)"
+  [ -x "$sm" ] || die "the Android build SDK is missing; install the android toolchain first"
+  disk_gate "$(catalog emulator minFreeMB)" || return 1
+  local pkg packages=()
+  for pkg in $(catalog emulator apt); do
+    apt_available "$pkg" && packages+=("$pkg")
+  done
+  [ "${#packages[@]}" -gt 0 ] || die "no emulator runtime packages are available in this distro"
+  apt_install "${packages[@]}" || return 1
+  JAVA_HOME="$(java_home)" || return 1
+  export JAVA_HOME
+  export ANDROID_HOME="$sdk"
+  export ANDROID_SDK_ROOT="$sdk"
+
+  log "accepting the Android SDK licenses for the emulator"
+  set +o pipefail
+  yes | "$sm" --sdk_root="$sdk" --licenses >/dev/null 2>&1 || true
+  rc=${PIPESTATUS[1]}
+  set -o pipefail
+  [ "$rc" -eq 0 ] || die "sdkmanager could not accept the SDK licenses"
+
+  log "installing Android emulator packages: $(catalog emulator packages | tr '\n' ' ')"
+  log_file="$(mktemp "${TMPDIR:-/tmp}/dsh-sdkmanager-emulator.XXXXXX.log")"
+  set +o pipefail
+  yes | "$sm" --sdk_root="$sdk" --install $(catalog emulator packages) >"$log_file" 2>&1 || true
+  rc=${PIPESTATUS[1]}
+  set -o pipefail
+  if [ "$rc" -ne 0 ]; then
+    tail -n 30 "$log_file" >&2 || true
+    rm -f "$log_file"
+    die "sdkmanager failed to install the Android emulator packages"
+  fi
+  rm -f "$log_file"
+
+  [ -x "$sdk/emulator/emulator" ] || die "the emulator binary is missing after install"
+  [ -d "$sdk/platforms/android-34" ] || die "platform android-34 is missing after install"
+  [ -d "$sdk/system-images/android-34/google_apis/x86_64" ] \
+    || die "the API 34 system image is missing after install"
+  [ -e /dev/kvm ] || warn "/dev/kvm is unavailable; the emulator is installed but cannot start on this host"
+  log "Android emulator ready: $sdk/emulator/emulator (API 34 google_apis x86_64)"
+}
+
 plan() {
   local tool
   if [ "$TOOLS" = none ]; then
     printf 'none — DSH runs without them\n'
     return 0
   fi
-  for tool in ios android; do
+  for tool in ios android emulator; do
     has_tool "$tool" || continue
     case "$tool" in
       ios)
@@ -441,6 +488,9 @@ plan() {
           "$(catalog android packages | sed -n 's/^build-tools;//p')" \
           "$(catalog android packages | sed -n 's/^ndk;//p')"
         ;;
+      emulator)
+        printf 'Android emulator: API 34 google_apis x86_64 + platform 34 (~5.4 GB; needs /dev/kvm)\n'
+        ;;
     esac
   done
 }
@@ -451,7 +501,7 @@ status() {
     printf 'devtools  none\n'
     return 0
   fi
-  for tool in ios android; do
+  for tool in ios android emulator; do
     has_tool "$tool" || continue
     case "$tool" in
       ios)
@@ -468,6 +518,16 @@ status() {
           printf 'android   installed (%s)\n' "$ROOT/android-sdk"
         else
           printf 'android   missing (expected SDK %s under %s/android-sdk)\n' "$(catalog android platform)" "$ROOT"
+          missing=1
+        fi
+        ;;
+      emulator)
+        if [ -x "$ROOT/android-sdk/emulator/emulator" ] \
+           && [ -d "$ROOT/android-sdk/system-images/android-34/google_apis/x86_64" ] \
+           && [ -d "$ROOT/android-sdk/platforms/android-34" ]; then
+          printf 'emulator  installed (API 34 google_apis x86_64)\n'
+        else
+          printf 'emulator  missing (expected API 34 image under %s/android-sdk)\n' "$ROOT"
           missing=1
         fi
         ;;
@@ -496,6 +556,19 @@ remove_tool() {
       done
       rm -f /etc/profile.d/dsh-devtools.sh
       ;;
+    emulator)
+      # Keep the build SDK; remove only the emulator, system image and the
+      # platform that the AVD needs for validation.
+      if [ -x "$(sdkmanager_bin)" ]; then
+        JAVA_HOME="$(java_home)" ANDROID_HOME="$ROOT/android-sdk" \
+          ANDROID_SDK_ROOT="$ROOT/android-sdk" \
+          "$(sdkmanager_bin)" --sdk_root="$ROOT/android-sdk" --uninstall \
+          emulator 'platforms;android-34' \
+          'system-images;android-34;google_apis;x86_64' >/dev/null 2>&1 || true
+      fi
+      rm -rf "$ROOT/android-sdk/emulator" "$ROOT/android-sdk/system-images" \
+             "$ROOT/android-sdk/platforms/android-34"
+      ;;
   esac
   log "removed $tool from $ROOT (apt packages are kept)"
   return 0
@@ -512,8 +585,11 @@ install_all() {
       rc=1
     fi
   fi
-  if has_tool android; then
+  if has_tool android || has_tool emulator; then
     install_android || rc=1
+  fi
+  if has_tool emulator && [ "$rc" -eq 0 ]; then
+    install_emulator || rc=1
   fi
   if [ "$rc" -eq 0 ] && has_tool ios; then
     local user="${SERVICE_USER:-dsh}"
@@ -548,6 +624,7 @@ done
 need_catalog
 [ -n "$ROOT" ] || ROOT="$(catalog '' root)"
 [ -n "$TOOLS" ] || TOOLS="${DSH_DEVTOOLS:-none}"
+TOOLS_RAW="$TOOLS"
 TOOLS="$(normalize_tools "$TOOLS")"
 [ -n "$ACTION" ] || ACTION=status
 
@@ -557,7 +634,14 @@ case "$ACTION" in
   install) install_all ;;
   remove)
     need_root
-    for tool in ios android; do
+    # `emulator` implies `android` for install, but removing the emulator must
+    # not delete the build SDK unless android was explicitly named.
+    remove_android=0
+    case ",$TOOLS_RAW," in
+      *,android,*|*,all,*) remove_android=1 ;;
+    esac
+    for tool in ios emulator android; do
+      [ "$tool" = android ] && [ "$remove_android" = 0 ] && continue
       if has_tool "$tool"; then remove_tool "$tool"; fi
     done
     exit 0

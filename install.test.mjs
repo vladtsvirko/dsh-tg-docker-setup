@@ -81,6 +81,18 @@ test('the plan names the optional mobile toolchains', async () => {
   }
 })
 
+test('the plan names the shared Android emulator component', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'install-emulator-'))
+  try {
+    const { code, out } = await install(['--check', '--yes', '--devtools', 'android,emulator', '--dir', join(root, 'deploy')])
+    assert.equal(code, 0)
+    assert.match(out, /Android emulator: API 34 image \+ platform 34/)
+    assert.match(out, /devtools:.*Android emulator/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test('the plan names the optional REA VM and its template build', async () => {
   const root = await mkdtemp(join(tmpdir(), 'install-rea-'))
   try {

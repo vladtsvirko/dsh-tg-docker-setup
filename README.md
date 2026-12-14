@@ -116,7 +116,7 @@ curl -fsSL …/setup.sh | bash -s -- --yes --config answers.env
 ```
 
 The release the one-liner fetches is the newest tag; pin it with `--ref
-v0.3.0-rc.1-0.1.2`. `--dir` moves the deployment directory (default `/srv/dsh`).
+v0.3.0-rc.1-0.2.0`. `--dir` moves the deployment directory (default `/srv/dsh`).
 If Node is already installed and you would rather manage it yourself, pass
 `--no-deps`: the installer then fails with the exact command to run instead of
 touching apt.
@@ -147,6 +147,7 @@ Optional host tools for building apps without a Mac:
 
 ```sh
 sudo ./setup.sh install --devtools android  # JDK + Android SDK 36 + NDK
+sudo ./setup.sh install --devtools android,emulator # + API 34 emulator image
 sudo ./setup.sh install --devtools ios      # Swift + xtool
 sudo ./setup.sh devtools status
 ```
@@ -156,7 +157,9 @@ setup update never replaces them. iOS development needs an **Xcode.xip** but
 **no Apple login**: install the SDK, then `xtool dev build` works. Signing and
 device deploy are a separate opt-in (`./setup.sh devtools login`); without a
 token xtool refuses `dev run` and `build --sign`. Android accepts the SDK
-license when you choose it. No Android Studio and no emulator. With connector
+license when you choose it. No Android Studio. The emulator is a separate
+optional component (`--devtools android,emulator` or the installer prompt).
+With connector
 0.23.0 the same state and actions are under **System → Mobile toolchains** in
 Telegram. Details: [docs/DEVTOOLS.md](docs/DEVTOOLS.md).
 
@@ -273,6 +276,7 @@ implementation workflow they cover. `/skills` lists them all by name.
 |---|---|
 | `apple-hig` | Apple Human Interface Guidelines — designing, reviewing, or implementing iOS, iPadOS, macOS, tvOS, visionOS, watchOS, or Apple-flavored web UI. |
 | `android-material` | Android design guidance and Material 3 (M3 Expressive) — phones, tablets, foldables, Wear OS, TV, XR, Auto, ChromeOS, and Google Play quality checks. |
+| `android-shared-sdk` | Use the setup-wide Android SDK/emulator, keep project `local.properties` pointed at it, and avoid project-local SDK duplicates. |
 | `podman` | Rootless Podman builds and containers — tag the final image and prune dangling multi-stage build stages before they fill the disk. |
 
 ## Knobs that matter
@@ -317,7 +321,7 @@ the tools, template contents, resource limits and rebuild command.
 Three artifacts, two release tracks:
 
 ```
-setup          0.3.0-rc.1-0.1.2      tag v0.3.0-rc.1-0.1.2
+setup          0.3.0-rc.1-0.2.0      tag v0.3.0-rc.1-0.2.0
 connector      0.26.0                 tag v0.26.0
 penpot plugin  0.11.0                 tag v0.11.0
 ```

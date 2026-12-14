@@ -36,7 +36,7 @@ async function run(args, { env = {} } = {}) {
 test('the catalog pins complete, versioned toolchains', async () => {
   const catalog = JSON.parse(await readFile(join(here, 'devtools.json'), 'utf8'))
   assert.equal(catalog.version, 1)
-  for (const name of ['ios', 'android']) {
+  for (const name of ['ios', 'android', 'emulator']) {
     const tool = catalog.tools[name]
     assert.ok(tool, `${name} is present`)
     assert.equal(typeof tool.label, 'string')
@@ -50,6 +50,8 @@ test('the catalog pins complete, versioned toolchains', async () => {
   assert.ok(catalog.tools.android.packages.some((pkg) => pkg.startsWith('platforms;android-')))
   assert.ok(catalog.tools.android.packages.some((pkg) => pkg.startsWith('build-tools;')))
   assert.ok(catalog.tools.android.packages.some((pkg) => pkg.startsWith('ndk;')))
+  assert.ok(catalog.tools.emulator.packages.includes('emulator'))
+  assert.ok(catalog.tools.emulator.packages.includes('system-images;android-34;google_apis;x86_64'))
 })
 
 test('plan names both toolchains without touching the host', async () => {
@@ -58,6 +60,13 @@ test('plan names both toolchains without touching the host', async () => {
   assert.match(out, /iOS: Swift \d+\.\d+\.\d+ \+ xtool \d+\.\d+\.\d+/)
   assert.match(out, /Android: JDK, SDK android-\d+/)
   assert.match(out, /Xcode\.xip/)
+})
+
+test('plan names the shared Android emulator component', async () => {
+  const { code, out } = await run(['plan', '--tools', 'android,emulator'])
+  assert.equal(code, 0)
+  assert.match(out, /Android: JDK, SDK android-\d+/)
+  assert.match(out, /Android emulator: API 34 google_apis x86_64/)
 })
 
 test('plan accepts none and rejects an unknown toolchain', async () => {
