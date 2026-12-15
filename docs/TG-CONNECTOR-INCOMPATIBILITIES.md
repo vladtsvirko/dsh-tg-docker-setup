@@ -1,6 +1,6 @@
 # Telegram connector — DSH 0.3.0-rc.2 compatibility
 
-Prepared by the nightly upstream watch for setup **0.3.0-rc.2-0.0.0**. Baseline: setup 0.3.0-rc.1-0.2.2 (DSH 0.3.0-rc.1); target DSH 0.3.0-rc.2. Telegram connector checked: **0.29.0** (catalog).
+Prepared by the nightly upstream watch for setup **0.3.0-rc.2-0.0.1**. Baseline: setup 0.3.0-rc.1-0.2.2 (DSH 0.3.0-rc.1); target DSH 0.3.0-rc.2. Telegram connector checked: **0.29.0** (catalog).
 
 **Verdict: needs review.** No hard break was found, but the changes below have to be exercised on the new runtime before release.
 

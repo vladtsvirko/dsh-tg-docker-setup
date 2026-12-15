@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0-rc.2-0.0.1
+
+### Fixed
+
+- **Release docs name the current connector.** `AGENTS.md`, `README.md`,
+  `docs/VERSIONS.md` and `docs/PLUGINS.md` still said connector `0.26.0` while
+  `plugins.json` pins `0.29.0`; they now name `0.29.0`. No installed behaviour
+  changes.
+
 ## 0.3.0-rc.2-0.0.0
 
 ### Changed
