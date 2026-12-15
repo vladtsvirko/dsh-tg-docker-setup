@@ -17,8 +17,8 @@ tags, merges, installs or runs `setup.sh`.
 | Commit | local branch `nightly/dsh-<target>`; not pushed |
 | No-op | pinned == newest stable/RC → one line, no files |
 
-`VERSION` is `<dsh>-<product>`: for `0.3.0-rc.1-0.2.2` the DSH part is
-`0.3.0-rc.1`. `setup.sh` installs exactly that version; there is no separate
+`VERSION` is `<dsh>-<product>`: for `0.3.0-rc.2-0.0.0` the DSH part is
+`0.3.0-rc.2`. `setup.sh` installs exactly that version; there is no separate
 pin. Only stable and `-rc.` releases are targets — alphas are context, never a
 reason to move.
 
@@ -96,9 +96,9 @@ The task commits locally and does not push: this host has no GitHub
 credentials. Review it as root:
 
 ```sh
-git log --oneline --decorate -3 nightly/dsh-0.3.0-rc.1
-git show --stat nightly/dsh-0.3.0-rc.1
-git diff main...nightly/dsh-0.3.0-rc.1
+git log --oneline --decorate -3 nightly/dsh-0.3.0-rc.2
+git show --stat nightly/dsh-0.3.0-rc.2
+git diff main...nightly/dsh-0.3.0-rc.2
 ```
 
 Read both reports, run the UAT they call out, then merge and tag per
@@ -106,10 +106,10 @@ Read both reports, run the UAT they call out, then merge and tag per
 
 ```sh
 git switch main
-git merge --no-ff nightly/dsh-0.3.0-rc.1
+git merge --no-ff nightly/dsh-0.3.0-rc.2
 git push origin main
-git tag v0.3.0-rc.1-0.2.2
-git push origin v0.3.0-rc.1-0.2.2
+git tag v0.3.0-rc.2-0.0.0
+git push origin v0.3.0-rc.2-0.0.0
 ```
 
 If the release is unusable, delete the branch and the next run starts clean.
@@ -119,7 +119,7 @@ If the release is unusable, delete the branch and the next run starts clean.
 ```sh
 node scripts/upstream-watch.mjs --check                 # newest target, no writes
 node scripts/upstream-watch.mjs --check --deep --out-dir /tmp/watch
-node scripts/upstream-watch.mjs --prepare --target 0.3.0-rc.1
+node scripts/upstream-watch.mjs --prepare --target 0.3.0-rc.2
 node --test upstream-watch.test.mjs
 ```
 

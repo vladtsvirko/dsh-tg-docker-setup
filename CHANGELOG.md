@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0-rc.2-0.0.0
+
+### Changed
+
+- **Aligned to DSH `0.3.0-rc.2`.** A patch RC: Computer Use configuration on
+  the Plugins page, a startup fix for deprecated `agents` configuration in
+  legacy profiles, and Session panel fixes. The setup checks and both plugin
+  peer ranges pass; the runtime packages the integrations import changed in
+  metadata/types only (0 runtime files).
+- **Plugins:** connector `0.29.0` (catalog and npm latest — widget-first
+  `/start` with rich fallback) and Penpot `0.11.0` both admit rc.2; no plugin
+  release is required by this DSH patch.
+- Compatibility evidence: [Telegram connector](TG-CONNECTOR-INCOMPATIBILITIES.md),
+  [Penpot plugin](PENPOT-PLUGIN-INCOMPATIBILITIES.md).
+
 ## 0.3.0-rc.1-0.2.2
 
 ### Fixed
