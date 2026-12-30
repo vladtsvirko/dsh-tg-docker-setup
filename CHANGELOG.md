@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.4.0-rc.2-0.0.0
+
+### Changed
+
+- **Prepared for DSH `0.4.0-rc.2` (from `0.3.0-rc.2`) — blocked on plugin
+  releases.** Covers rc.3–rc.5, 0.4.0-rc.1 and 0.4.0-rc.2: full-text Session search,
+  auxiliary model configuration and multi-folder workspaces; Cordis 4.3;
+  refactored agent/workspace/tool APIs; CUA enabled by default and the Chat
+  mode native allowlist; Bash/pwsh optional `description`; foreground-command
+  background status; rc.2 creates new text files via write/apply_patch/ctx.fs.writeText
+  with 0644 instead of 0600 (subject to umask). Migration guides include `workspace-environment`,
+  `workspace-identity-by-id`, `agent-factory-start`,
+  `credentials-required-at-startup`, `auxiliary-models`,
+  `cordis-associate-colon`, `cordis-event-options`, `ptc-remove-execution-mode`,
+  `tool-registry-selector` and `new-text-file-permissions`.
+- **Connector `0.30.0` and Penpot `0.11.1` do not admit `0.4.0-rc.2`** (their
+  peer ranges stop below `<0.4.0-0`). New plugin releases must widen the ranges;
+  the connector also needs workspace-environment adaptation because
+  `Workspace.path` is gone. Do not tag this setup release until those land and
+  VM UAT passes.
+- **Setup checks pass statically and deeply** (CLI surface, config catalog,
+  Cordis `~4.3.0`, deep `--version`/`version-exemptions`) but a fresh
+  install/update and profile boot remain untested; full VM UAT is required.
+- **Compatibility evidence:** [Telegram connector](TG-CONNECTOR-INCOMPATIBILITIES.md),
+  [Penpot plugin](PENPOT-PLUGIN-INCOMPATIBILITIES.md).
+
 ## 0.3.0-rc.2-0.0.1
 
 ### Fixed
