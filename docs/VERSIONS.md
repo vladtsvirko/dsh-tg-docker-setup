@@ -4,9 +4,9 @@ Three artifacts, two release tracks:
 
 | Artifact | Repository | Version | Released with |
 |---|---|---|---|
-| setup | `dsh-tg-docker-setup` | `0.3.0-rc.2-0.0.1` | DSH, as one tag |
-| connector | `dsh-telegram-connector` | `0.29.0` | its own tag |
-| Penpot plugin | `dsh-penpot-plugin` | `0.11.0` | its own tag |
+| setup | `dsh-tg-docker-setup` | `0.4.0-rc.2-0.0.0` | DSH, as one tag |
+| connector | `dsh-telegram-connector` | `0.31.0` | its own tag |
+| Penpot plugin | `dsh-penpot-plugin` | `0.12.0` | its own tag |
 
 The setup is released as one unit with DSH. Each plugin is released on its own
 and pinned by the setup's `plugins.json`; plugin tags do not match the setup tag
@@ -16,10 +16,10 @@ and do not have to.
 
 ```
 <dsh-version>-<major>.<minor>.<patch>          tag: v<same>
-v0.3.0-rc.2-0.0.1
+v0.4.0-rc.2-0.0.0
 ```
 
-- **DSH part** (`0.3.0-rc.2`) is the exact DSH release the setup was built and
+- **DSH part** (`0.4.0-rc.2`) is the exact DSH release the setup was built and
   tested against. Prerelease suffixes are part of the version.
 - **Product part** (`0.2.0`) is ours.
   - It resets to `0.0.0` when the setup aligns to a new DSH line.
@@ -56,15 +56,15 @@ Plain semver, one tag per plugin repository:
 {
   "plugins": {
     "dsh-telegram-connector": {
-      "spec": "dsh-telegram-connector@0.29.0",
-      "fallback": "github:vladtsvirko/dsh-telegram-connector#v0.29.0",
-      "minimum": "0.29.0",
+      "spec": "dsh-telegram-connector@0.31.0",
+      "fallback": "github:vladtsvirko/dsh-telegram-connector#v0.31.0",
+      "minimum": "0.31.0",
       "repository": "vladtsvirko/dsh-telegram-connector"
     },
     "dsh-penpot-plugin": {
-      "spec": "dsh-penpot-plugin@0.11.0",
-      "fallback": "github:vladtsvirko/dsh-penpot-plugin#v0.11.0",
-      "minimum": "0.11.0",
+      "spec": "dsh-penpot-plugin@0.12.0",
+      "fallback": "github:vladtsvirko/dsh-penpot-plugin#v0.12.0",
+      "minimum": "0.12.0",
       "repository": "vladtsvirko/dsh-penpot-plugin"
     }
   }

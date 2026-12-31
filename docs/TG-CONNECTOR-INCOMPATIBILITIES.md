@@ -1,86 +1,94 @@
-# Telegram connector — DSH 0.3.0-rc.2 compatibility
+# Telegram connector — DSH 0.4.0-rc.2 compatibility
 
-Prepared by the nightly upstream watch for setup **0.3.0-rc.2-0.0.1**. Baseline: setup 0.3.0-rc.1-0.2.2 (DSH 0.3.0-rc.1); target DSH 0.3.0-rc.2. Telegram connector checked: **0.29.0** (catalog).
+Prepared for setup **0.4.0-rc.2-0.0.0**. Baseline: setup 0.3.0-rc.2-0.0.1
+(DSH 0.3.0-rc.2); target DSH 0.4.0-rc.2. Telegram connector checked:
+**0.31.0** (npm `latest`, GitHub tag `v0.31.0`).
 
-**Verdict: needs review.** No hard break was found, but the changes below have to be exercised on the new runtime before release.
+**Verdict: compatible.** Peer checks, typecheck, tests, build and disposable-VM
+UAT pass.
 
 ## Checks
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| peer `@deepseek-ai/cordis` | pass | `^4.0.1` vs `4.2.0` — target declares ~4.2.0 |
-| peer `@deepseek-ai/dsh-llm` | pass | `>=0.1.0-rc.6 <0.4.0-0` vs `0.3.0-rc.2` |
-| peer `@deepseek-ai/dsh-agent` | pass | `>=0.1.0-rc.6 <0.4.0-0` vs `0.3.0-rc.2` |
-| peer `@deepseek-ai/dsh-session` | pass | `>=0.1.0-rc.6 <0.4.0-0` vs `0.3.0-rc.2` |
+| peer `@deepseek-ai/cordis` | pass | `^4.0.1` admits Cordis `4.3.0` |
+| peer `@deepseek-ai/dsh-llm` | pass | `>=0.1.0-rc.6 <0.5.0-0` admits `0.4.0-rc.2` |
+| peer `@deepseek-ai/dsh-agent` | pass | same range |
+| peer `@deepseek-ai/dsh-session` | pass | same range |
 | client bundle | pass | `./lib/client.js`, `plugins.row.config` glue present |
 | bundle patch | pass | present |
-| imported runtime | review | 3 of 3 imported packages changed |
+| imported runtime | pass after release | `@deepseek-ai/dsh-agent`, `dsh-llm`, `dsh-session` moved to `0.4.0-rc.2`; typecheck/tests/build pass |
+| setup import | pass | installed by `entrypoint.sh` as latest `dsh-telegram-connector@0.31.0` on DSH 0.4 |
 
-## DSH changes this integration loads
+## Changes handled in 0.31.0
 
-| Package | Files | Runtime | Types | Sample |
-| --- | --- | --- | --- | --- |
-| `@deepseek-ai/dsh-agent` | 1 | 0 | no | — |
-| `@deepseek-ai/dsh-llm` | 4 | 0 | no | — |
-| `@deepseek-ai/dsh-session` | 4 | 0 | no | — |
+- **Workspace environments.** `Workspace.path` and `Workspace.status()` are
+  gone in DSH 0.4. The connector reads the default environment through
+  `workspaceRegistry.environments`, resolves new-session cwd from its main
+  folder, and shows the folder list in workspace cards, dashboards, session
+  panels and `/workspaces`. DSH 0.3 keeps the legacy single `path`.
+- **Folder management.** The rich workspace card and the system topic's
+  `/folders` button interface add an existing directory, make a folder main and
+  remove a non-main folder after confirmation; removal never deletes files.
+  Unavailable folders are marked, and `/new` refuses with instructions if the
+  main folder is unavailable. Admin changes use workspace ids, not titles.
+- **Session ownership.** `/sync` walks the workspace's accounted session ids on
+  DSH 0.4 rather than matching session cwd; the 0.3 corpus fallback remains.
+- **Cordis and agent APIs.** The connector still uses the supported
+  `agents.create`/`resume` shapes, `SessionId`, `SessionEvent`, `createUserMessage`
+  and `agent/error`. `agent/request-finish` is not consumed by it.
+- **Verification.** Against DSH 0.4.0-rc.2 / Cordis 4.3: typecheck, **334 tests
+  passed (1 todo)**, build and `npm publish --dry-run`; publish workflow
+  succeeded and npm has `0.31.0`.
 
-“Files” counts every added, removed or changed file in the published tarball (version-only `package.json` edits are ignored). “Runtime” excludes type declarations and source maps.
+## VM UAT
 
-## Breaks
-
-None found by these checks.
-
-## Needs review / UAT
-
-- **Patch RC: no runtime change in the packages this connector imports.**
-  `dsh-agent` changed 1 file, `dsh-llm` 4 and `dsh-session` 4 — metadata and
-  type declarations only (0 runtime files). Connector `0.29.0` (catalog and npm
-  latest) admits `0.3.0-rc.2` with the same ranges.
-- rc.2 adds Computer Use configuration to the Plugins page, fixes a startup
-  failure from deprecated `agents` configuration in legacy profiles, and fixes
-  Session panel expansion. None of these touch the connector's row.
-- Connector `0.29.0` is the widget-first `/start` Home with a rich-card
-  fallback. UAT on rc.2: `/start` (widget and forced rich fallback), navigation
-  into a detail card, `/model`, `/plugins`, and a `present` delivery.
-- The client plugin manager changed; click through the connector's config page.
+- **DSH 0.4.0-rc.2 fresh runtime:** workspace creation through
+  `workspaceController.create`, group binding, `/folders`, add-folder,
+  make-main and remove-folder all operated on the real
+  `data/home/storages/workspace.json` v3 environment. A real `/new` session ran
+  with its session directory under the new main folder and was accounted by the
+  workspace.
+- **0.3.0-rc.2-0.0.1 → 0.4.0-rc.2-0.0.0 setup update:** a workspace and session
+  were created on DSH 0.3 through connector 0.31.0; `setup.sh update --to
+  v0.4.0-rc.2-0.0.0 --i-know-versions-are-incompatible` snapshotted data/home,
+  installed DSH 0.4 and migrated `workspace.json` from domain 2 to the
+  environment-based domain 3 while preserving the workspace, session and
+  Telegram bindings. The health gate passed and the doctor was clean.
+- **Manual UAT remaining:** real Telegram network flows (real bot token), CUA
+  tools/approvals, session full-text search display and Chat-mode tool
+  isolation on a live deployment.
 
 ## Setup-side findings
 
-These are shared by both integrations: `setup.sh` installs the runtime and writes the profile patch before either plugin loads.
-
 | Check | Result | Evidence |
 | --- | --- | --- |
-| dsh package | pass | 112 files changed: 0 runtime under lib/, 108 under docs/ (install size) |
-| setup CLI surface | pass | `allow-version`, `version-exemptions`, `--accept-risk` and `--dsh-version` are present |
-| dsh bin | pass | lib/bin.js |
-| cordis range | pass | ~4.2.0 (unchanged) |
-| dsh-plugin-manager package | pass | 4 files changed (0 runtime) |
-| dsh-app-boot package | pass | 12 files changed (1 runtime) |
+| dsh package | pass | 245 files changed; Cordis `~4.3.0` |
+| setup CLI surface | pass | `allow-version`, `version-exemptions`, `--accept-risk`, `--dsh-version` present |
+| dsh bin | pass | `lib/bin.js` |
+| dsh-plugin-manager / dsh-app-boot | pass | 62 / 58 files changed |
 | model route config | pass | agent-default-model exposes provider and model |
-| `dsh --version` | pass | 0.3.0-rc.2 |
-| `dsh plugin version-exemptions` | pass | answered |
+| `dsh --version` | pass | `0.4.0-rc.2` |
+| registry doctor | fixed | reads `defaultEnvironmentId` → `tables.environments[].resources` for domain 3 after the first VM run exposed a false missing-directory warning |
+| plugin installation | pass | `entrypoint.sh` installed latest connector `0.31.0`; connector mounted and connected in the 0.4 VM |
+| update path | pass | snapshot, DSH install, workspace v3 migration, health gate and clean doctor in a disposable VM |
 
-## Upstream releases in range
+DSH 0.4's `workspace.json` domain 3 is one-way for older runtimes; the setup
+snapshots `data/home` before an update and restores it on a failed health gate.
+Crossing from the 0.3 setup requires
+`--i-know-versions-are-incompatible`.
 
-- `0.3.0-rc.2` (2026-12-14): Enable Computer Use from Built-in plugin configuration in the Plugins page. by @CreatixChu, @Tuyixiang, @Dudu-0223, @he-yufeng
+## Release evidence
 
-## Upgrade guides in range
+- Setup tests: **224 passed** (`node --test *.test.mjs`).
+- Syntax: `bash -n setup.sh entrypoint.sh healthcheck.sh scripts/*.sh`.
+- Version check: `GITHUB_REF_NAME=v0.4.0-rc.2-0.0.0 node scripts/check-version.mjs`.
+- Plugins: `node scripts/plugin-preflight.mjs --remote` — connector `0.31.0`
+  and Penpot `0.12.0` exist on npm with matching GitHub tags.
+- VM: fresh install (clean doctor; connector `0.31.0` latest install; Penpot
+  `0.12.0` and REA component `0.1.2` mounted with their rows enabled) and
+  0.3.0-rc.2-0.0.1 → 0.4.0-rc.2-0.0.0 update (workspace v2 → v3 migration,
+  preserved bindings/session, clean doctor).
 
-- [`cua-native-cleanup`](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.3.0-rc.2/docs/upgrade-guide/v0.3.0-rc.2/cua-native-cleanup) (0.3.0-rc.2)
-
-## Decisions
-
-- **This setup patch can ship without a plugin release.** Connector `0.29.0`
-  (catalog and npm latest) and Penpot `0.11.0` both admit rc.2.
-- The rc.2 Computer Use guide (`cua-native-cleanup`) applies only to source
-  builds of the old experimental packages, which this deployment does not do.
-
-## Before this can ship
-
-- [ ] Read the breaks and UAT notes above; none may be left unexplained.
-- [ ] Run `node --test *.test.mjs` and `bash -n setup.sh entrypoint.sh healthcheck.sh scripts/*.sh`.
-- [ ] Run the install and update paths in a disposable VM (`setup-vm-test`).
-- [ ] Load this plugin on the new runtime and exercise its page or bot commands.
-- [ ] Only then tag the prepared version; tags are immutable.
-
-Generated 2026-12-15T11:07:26Z by `scripts/upstream-watch.mjs`. Static checks unless `--deep` ran; see `docs/UPSTREAM-WATCH.md`.
+Generated from the nightly upstream watch and finalized with release UAT on
+2026-12-31; see `docs/UPSTREAM-WATCH.md`.

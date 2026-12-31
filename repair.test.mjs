@@ -322,6 +322,63 @@ test('a workspace whose directory vanished is a warning, not a failure', async (
   }
 })
 
+test('a DSH 0.4 workspace is checked through its default environment', async () => {
+  const dir = await fixture()
+  try {
+    const good = join(dir, 'good')
+    const gone = join(dir, 'gone')
+    await mkdir(good)
+    const storages = join(dir, 'data', 'home', 'storages')
+    await mkdir(storages, { recursive: true })
+    await writeFile(join(storages, 'workspace.json'), JSON.stringify({
+      unit: { name: 'workspace', version: 3 },
+      tables: {
+        workspaces: {
+          one: { title: 'one', defaultEnvironmentId: 'env-one' },
+          two: { title: 'two', defaultEnvironmentId: 'env-two' },
+        },
+        environments: {
+          'env-one': { resources: [{ kind: 'dir', path: good }] },
+          'env-two': { resources: [{ kind: 'dir', path: good }, { kind: 'dir', path: gone }] },
+        },
+      },
+    }))
+    const { code, out } = await run(['--dir', dir, '--mode', 'docker'])
+    assert.equal(code, 0, out)
+    assert.match(out, /warn\s+registry\s+2 workspace\(s\), 1 with a missing directory/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('every DSH 0.4 environment folder present is a clean registry', async () => {
+  const dir = await fixture()
+  try {
+    const first = join(dir, 'first')
+    const second = join(dir, 'second')
+    await mkdir(first)
+    await mkdir(second)
+    const storages = join(dir, 'data', 'home', 'storages')
+    await mkdir(storages, { recursive: true })
+    await writeFile(join(storages, 'workspace.json'), JSON.stringify({
+      unit: { name: 'workspace', version: 3 },
+      tables: {
+        workspaces: {
+          one: { title: 'one', defaultEnvironmentId: 'env-one' },
+        },
+        environments: {
+          'env-one': { resources: [{ kind: 'dir', path: first }, { kind: 'dir', path: second }] },
+        },
+      },
+    }))
+    const { code, out } = await run(['--dir', dir, '--mode', 'docker'])
+    assert.equal(code, 0, out)
+    assert.match(out, /ok\s+registry\s+1 workspace\(s\), every directory present/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('credentials.mjs creates a versioned document on a fresh deployment', async () => {
   const home = await mkdtemp(join(tmpdir(), 'credentials-fresh-'))
   try {

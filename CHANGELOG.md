@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.4.0-rc.2-0.0.0
+
+### Changed
+
+- **Aligned to DSH `0.4.0-rc.2` (from `0.3.0-rc.2`).** Covers rc.3–rc.5,
+  0.4.0-rc.1 and 0.4.0-rc.2: full-text Session search, auxiliary model
+  configuration and multi-folder workspaces; Cordis 4.3; refactored
+  agent/workspace/tool APIs; CUA enabled by default and the Chat mode native
+  allowlist; Bash/pwsh optional `description`; foreground-command background
+  status; rc.2 creates new text files via write/apply_patch/`ctx.fs.writeText`
+  with 0644 instead of 0600 (subject to umask). Migration guides include
+  `workspace-environment`, `workspace-identity-by-id`, `agent-factory-start`,
+  `credentials-required-at-startup`, `auxiliary-models`,
+  `cordis-associate-colon`, `cordis-event-options`,
+  `ptc-remove-execution-mode`, `tool-registry-selector` and
+  `new-text-file-permissions`.
+- **Plugins: connector `0.31.0`, Penpot `0.12.0`.** Both release peer ranges
+  admit `0.4.0-rc.2`. The connector adds DSH 0.4 workspace environments:
+  new sessions start in the main folder, `/sync` follows workspace membership,
+  and folders can be added, made main, removed or inspected from the rich
+  Folders card and from `/folders` / the workspace system topic's button
+  interface. Penpot's peer range widens with Cordis 4.3 and DSH 0.4 tool
+  compatibility, with no runtime code change. `plugins.json` pins both
+  releases (`spec`, `fallback`, `minimum`).
+- **DSH 0.4 workspace registry check.** The shared doctor now reads workspace
+  folders from `tables.environments` (`defaultEnvironmentId` → `resources`)
+  for domain version 3 as well as the DSH 0.3 `path` record, so a valid 0.4
+  workspace is no longer reported with a missing directory.
+- **REA VM component `0.1.2`.** The bundled Host plugin's `engines.dsh` range
+  widens to `<0.5.0-0`, so DSH 0.4 can mount it.
+- **DSH 0.4 workspace state is one-way.** `storages/workspace.json` migrates to
+  domain version 3; older runtimes refuse it. The setup update snapshots
+  `data/home` and restores it on a failed health gate. Crossing from a 0.3
+  setup requires `--i-know-versions-are-incompatible`.
+- **UAT passed in disposable VMs.** A fresh install of `0.4.0-rc.2-0.0.0`
+  completed with a clean doctor, both services active, latest connector
+  `0.31.0` installed, and Penpot `0.12.0` / REA `0.1.2` rows accepted and
+  enabled on DSH 0.4. The `0.3.0-rc.2-0.0.1 → 0.4.0-rc.2-0.0.0` update, run
+  with the crossing flag, snapshotted `data/home`, migrated `workspace.json`
+  from domain 2 to 3, preserved the workspace, session and Telegram bindings,
+  and ended with a clean health gate and doctor (1 workspace, every directory
+  present). Setup tests: 224 passed; the published-plugin preflight passes
+  remotely.
+- **Compatibility evidence:** [Telegram connector](TG-CONNECTOR-INCOMPATIBILITIES.md),
+  [Penpot plugin](PENPOT-PLUGIN-INCOMPATIBILITIES.md).
+
 ## 0.3.0-rc.2-0.0.1
 
 ### Fixed

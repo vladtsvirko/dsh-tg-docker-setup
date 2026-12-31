@@ -333,11 +333,34 @@ check_registry() {
       process.exit(0)
     }
     const table = (doc.tables && doc.tables.workspaces) || {}
+    // DSH 0.4 stores the folders of each workspace in its default environment;
+    // DSH 0.3 stored a single path on the workspace record.
+    const environments = (doc.tables && doc.tables.environments) || {}
     const rows = Object.values(table)
-    const missing = rows.filter((row) => {
-      try { return !fs.statSync(row.path).isDirectory() } catch { return true }
-    })
-    console.log("ok|" + rows.length + "|" + missing.length + "|" + missing.slice(0, 3).map((row) => row.path).join(", "))
+    const pathsOf = (row) => {
+      const environment = row && row.defaultEnvironmentId !== undefined ? environments[row.defaultEnvironmentId] : undefined
+      if (environment && Array.isArray(environment.resources)) {
+        return environment.resources
+          .filter((resource) => resource && resource.kind === "dir" && typeof resource.path === "string")
+          .map((resource) => resource.path)
+      }
+      if (row && typeof row.path === "string") return [row.path]
+      return []
+    }
+    const affected = []
+    for (const row of rows) {
+      const paths = pathsOf(row)
+      if (paths.length === 0) {
+        affected.push([])
+        continue
+      }
+      const absent = paths.filter((path) => {
+        try { return !fs.statSync(path).isDirectory() } catch { return true }
+      })
+      if (absent.length > 0) affected.push(absent)
+    }
+    const missingPaths = affected.flat()
+    console.log("ok|" + rows.length + "|" + affected.length + "|" + (missingPaths.length > 0 ? missingPaths.slice(0, 3).join(", ") : affected.length > 0 ? "(no directory recorded)" : ""))
   ' "$file" 2>/dev/null)" || report="unknown"
   case "$report" in
     ok\|*)

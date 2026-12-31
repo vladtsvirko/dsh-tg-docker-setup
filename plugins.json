@@ -9,9 +9,9 @@
       "repository": "vladtsvirko/dsh-telegram-connector"
     },
     "dsh-penpot-plugin": {
-      "spec": "dsh-penpot-plugin@0.11.1",
-      "fallback": "github:vladtsvirko/dsh-penpot-plugin#v0.11.1",
-      "minimum": "0.11.1",
+      "spec": "dsh-penpot-plugin@0.12.0",
+      "fallback": "github:vladtsvirko/dsh-penpot-plugin#v0.12.0",
+      "minimum": "0.12.0",
       "repository": "vladtsvirko/dsh-penpot-plugin"
     }
   }
