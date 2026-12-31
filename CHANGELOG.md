@@ -34,6 +34,15 @@
   domain version 3; older runtimes refuse it. The setup update snapshots
   `data/home` and restores it on a failed health gate. Crossing from a 0.3
   setup requires `--i-know-versions-are-incompatible`.
+- **UAT passed in disposable VMs.** A fresh install of `0.4.0-rc.2-0.0.0`
+  completed with a clean doctor, both services active, latest connector
+  `0.31.0` installed, and Penpot `0.12.0` / REA `0.1.2` rows accepted and
+  enabled on DSH 0.4. The `0.3.0-rc.2-0.0.1 → 0.4.0-rc.2-0.0.0` update, run
+  with the crossing flag, snapshotted `data/home`, migrated `workspace.json`
+  from domain 2 to 3, preserved the workspace, session and Telegram bindings,
+  and ended with a clean health gate and doctor (1 workspace, every directory
+  present). Setup tests: 224 passed; the published-plugin preflight passes
+  remotely.
 - **Compatibility evidence:** [Telegram connector](TG-CONNECTOR-INCOMPATIBILITIES.md),
   [Penpot plugin](PENPOT-PLUGIN-INCOMPATIBILITIES.md).
 
