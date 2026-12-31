@@ -41,6 +41,24 @@ exact npm plugin specs, their GitHub fallbacks and the minimum floor a boot enfo
   `./setup.sh update --i-know-versions-are-incompatible`). Neither path crosses
   on its own, and the updater refuses targets that are not newer.
 
+### Crossing to DSH 0.4 is a one-way workspace migration
+
+DSH 0.4 rewrites `data/home/storages/workspace.json` to domain version 3, where
+workspaces own ordered environment folders instead of one `path`. Once the new
+runtime has booted, older DSH releases refuse that storage version. The setup
+update snapshots `data/home` (including `storages`) before swapping the runtime
+and restores it when the health gate fails, so an automatic rollback stays
+readable. Do not manually check out a 0.3 setup tag after a successful 0.4 boot
+without restoring that snapshot.
+
+The upgrade also needs the explicit crossing flag:
+
+```
+/system update setup --i-know-versions-are-incompatible
+# or on the host:
+sudo ./setup.sh update --i-know-versions-are-incompatible
+```
+
 ## Upgrading from Telegram
 
 ```

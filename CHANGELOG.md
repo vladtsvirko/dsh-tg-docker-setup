@@ -4,25 +4,36 @@
 
 ### Changed
 
-- **Prepared for DSH `0.4.0-rc.2` (from `0.3.0-rc.2`) — blocked on plugin
-  releases.** Covers rc.3–rc.5, 0.4.0-rc.1 and 0.4.0-rc.2: full-text Session search,
-  auxiliary model configuration and multi-folder workspaces; Cordis 4.3;
-  refactored agent/workspace/tool APIs; CUA enabled by default and the Chat
-  mode native allowlist; Bash/pwsh optional `description`; foreground-command
-  background status; rc.2 creates new text files via write/apply_patch/ctx.fs.writeText
-  with 0644 instead of 0600 (subject to umask). Migration guides include `workspace-environment`,
-  `workspace-identity-by-id`, `agent-factory-start`,
+- **Aligned to DSH `0.4.0-rc.2` (from `0.3.0-rc.2`).** Covers rc.3–rc.5,
+  0.4.0-rc.1 and 0.4.0-rc.2: full-text Session search, auxiliary model
+  configuration and multi-folder workspaces; Cordis 4.3; refactored
+  agent/workspace/tool APIs; CUA enabled by default and the Chat mode native
+  allowlist; Bash/pwsh optional `description`; foreground-command background
+  status; rc.2 creates new text files via write/apply_patch/`ctx.fs.writeText`
+  with 0644 instead of 0600 (subject to umask). Migration guides include
+  `workspace-environment`, `workspace-identity-by-id`, `agent-factory-start`,
   `credentials-required-at-startup`, `auxiliary-models`,
-  `cordis-associate-colon`, `cordis-event-options`, `ptc-remove-execution-mode`,
-  `tool-registry-selector` and `new-text-file-permissions`.
-- **Connector `0.30.0` and Penpot `0.11.1` do not admit `0.4.0-rc.2`** (their
-  peer ranges stop below `<0.4.0-0`). New plugin releases must widen the ranges;
-  the connector also needs workspace-environment adaptation because
-  `Workspace.path` is gone. Do not tag this setup release until those land and
-  VM UAT passes.
-- **Setup checks pass statically and deeply** (CLI surface, config catalog,
-  Cordis `~4.3.0`, deep `--version`/`version-exemptions`) but a fresh
-  install/update and profile boot remain untested; full VM UAT is required.
+  `cordis-associate-colon`, `cordis-event-options`,
+  `ptc-remove-execution-mode`, `tool-registry-selector` and
+  `new-text-file-permissions`.
+- **Plugins: connector `0.31.0`, Penpot `0.12.0`.** Both release peer ranges
+  admit `0.4.0-rc.2`. The connector adds DSH 0.4 workspace environments:
+  new sessions start in the main folder, `/sync` follows workspace membership,
+  and folders can be added, made main, removed or inspected from the rich
+  Folders card and from `/folders` / the workspace system topic's button
+  interface. Penpot's peer range widens with Cordis 4.3 and DSH 0.4 tool
+  compatibility, with no runtime code change. `plugins.json` pins both
+  releases (`spec`, `fallback`, `minimum`).
+- **DSH 0.4 workspace registry check.** The shared doctor now reads workspace
+  folders from `tables.environments` (`defaultEnvironmentId` → `resources`)
+  for domain version 3 as well as the DSH 0.3 `path` record, so a valid 0.4
+  workspace is no longer reported with a missing directory.
+- **REA VM component `0.1.2`.** The bundled Host plugin's `engines.dsh` range
+  widens to `<0.5.0-0`, so DSH 0.4 can mount it.
+- **DSH 0.4 workspace state is one-way.** `storages/workspace.json` migrates to
+  domain version 3; older runtimes refuse it. The setup update snapshots
+  `data/home` and restores it on a failed health gate. Crossing from a 0.3
+  setup requires `--i-know-versions-are-incompatible`.
 - **Compatibility evidence:** [Telegram connector](TG-CONNECTOR-INCOMPATIBILITIES.md),
   [Penpot plugin](PENPOT-PLUGIN-INCOMPATIBILITIES.md).
 

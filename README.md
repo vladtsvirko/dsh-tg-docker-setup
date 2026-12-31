@@ -325,8 +325,8 @@ Three artifacts, two release tracks:
 
 ```
 setup          0.4.0-rc.2-0.0.0      tag v0.4.0-rc.2-0.0.0
-connector      0.29.0                 tag v0.29.0
-penpot plugin  0.11.0                 tag v0.11.0
+connector      0.31.0                 tag v0.31.0
+penpot plugin  0.12.0                 tag v0.12.0
 ```
 
 **Setup.** The DSH part is the exact tested runtime. It is derived from
@@ -621,7 +621,7 @@ exemption in `<profile>/compatibility.json`:
 { "dsh-telegram-connector@0.1.11": ["0.3.0"] }
 ```
 
-The connector declares `>=0.1.0-rc.6 <0.3.0-0` for the DSH packages, so the
+The connector declares `>=0.1.0-rc.6 <0.5.0-0` for the DSH packages, so the
 tested `0.4.0-rc.2` needs no exemption. `ensure_compat` checks this on every boot
 and grants one only when the runtime is genuinely outside the declared ranges —
 that is the unsafe, out-of-matrix case, and it logs a warning. A plugin upgrade
